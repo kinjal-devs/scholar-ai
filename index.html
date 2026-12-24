@@ -34,7 +34,7 @@
 
     <div class="app-main">
       <header class="topbar">
-        <div class="breadcrumb"><span>My workspace</span><span class="crumb-sep">/</span><strong>Home</strong></div>
+        <div class="breadcrumb"><button id="backToLibrary" class="breadcrumb-back" type="button">← Library</button><span class="crumb-sep">/</span><strong id="activeNotebookTitle">My notebook</strong></div>
         <div class="topbar-actions">
           <span id="computeBadge" class="status-pill">Checking compute…</span>
           <span id="offlineStatus" class="status-pill subtle">Checking connection…</span>
@@ -44,7 +44,23 @@
         </div>
       </header>
 
-      <main class="workspace" id="workspaceHome">
+      <main class="library-home" id="libraryHome">
+        <section class="library-intro">
+          <p class="eyebrow">YOUR PRIVATE KNOWLEDGE LIBRARY</p>
+          <h1>A home for <em>everything you learn.</em></h1>
+          <p class="subtitle">Create a notebook for each subject, project or idea. Your material stays on this device.</p>
+          <button class="button primary create-notebook" id="createNotebookBtn" type="button">＋ Create a notebook</button>
+        </section>
+        <section class="notebook-library-section">
+          <div class="library-section-heading"><div><p class="eyebrow">YOUR LIBRARY</p><h2>Notebooks</h2></div><span id="notebookCount" class="library-count">0 notebooks</span></div>
+          <div class="notebook-grid" id="notebookGrid">
+            <div class="library-empty"><div class="library-empty-icon">▤</div><h3>Your library starts here.</h3><p>Create a notebook for a class, a subject or something you're curious about.</p><button class="button quiet" type="button" data-create-notebook>＋ Create your first notebook</button></div>
+          </div>
+        </section>
+        <div class="library-footnote"><span class="local-dot"></span> Your notebooks are stored locally on this device · No account required</div>
+      </main>
+
+      <main class="workspace" id="workspaceHome" hidden>
         <div class="canvas-heading">
           <div>
             <p class="eyebrow">YOUR PRIVATE KNOWLEDGE SPACE</p>
@@ -134,7 +150,7 @@
         </div>
       </main>
 
-      <footer class="question-dock">
+      <footer class="question-dock" id="questionDock" hidden>
         <form id="questionForm" class="question-form">
           <label class="sr-only" for="questionInput">Ask about your notes</label>
           <span class="composer-symbol">✳</span>
