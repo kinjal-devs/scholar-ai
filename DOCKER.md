@@ -51,14 +51,14 @@ Docker binds the API and Ollama ports to localhost by default.
 
 ## 4. Choose an AI provider
 
-The provider selector is in the Scholar top bar. Set the corresponding environment variables in `.env` before starting or restarting the container.
+The provider selector and model field are in the Scholar top bar. You can enter an API key in the password field for the current browser session, or set the corresponding environment variable in `.env`. Session-entered keys are sent only with the local API request and are not written to browser storage or the server database. Clear the field when you switch back to a local provider.
 
 | Provider | Environment variables |
 |---|---|
 | Ollama | `OLLAMA_BASE_URL`, `SCHOLAR_MODEL` |
-| OpenAI | `OPENAI_API_KEY`, optional `OPENAI_BASE_URL` |
-| Anthropic | `ANTHROPIC_API_KEY`, optional `ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL` |
-| OpenAI-compatible | `OPENAI_COMPATIBLE_BASE_URL`, optional `OPENAI_COMPATIBLE_API_KEY`, `OPENAI_COMPATIBLE_MODEL` |
+| OpenAI | Session API key or `OPENAI_API_KEY`; optional `OPENAI_BASE_URL`, `OPENAI_MODEL` |
+| Anthropic | Session API key or `ANTHROPIC_API_KEY`; optional `ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL` |
+| OpenAI-compatible | Session API key or `OPENAI_COMPATIBLE_API_KEY`; configure `OPENAI_COMPATIBLE_BASE_URL`, optional `OPENAI_COMPATIBLE_MODEL` |
 
 For Ollama running inside Compose, keep `OLLAMA_BASE_URL=http://ollama:11434`. For Ollama running directly on the Windows host, use `http://host.docker.internal:11434`.
 
