@@ -342,7 +342,7 @@ class ChatIn(BaseModel):
     provider: str | None = None
     model: str | None = None
     history: list[dict[str, str]] = Field(default_factory=list, max_length=12)
-    api_key: str | None = None
+    api_key: str | None = Field(default=None, max_length=512)
 
 @app.post("/api/notebooks/{notebook_id}/chat")
 async def chat(notebook_id: str, payload: ChatIn):
@@ -380,7 +380,7 @@ class PodcastIn(BaseModel):
     model: str | None = None
     voice_a: str = Field(default="af_heart", max_length=80)
     voice_b: str = Field(default="am_adam", max_length=80)
-    api_key: str | None = None
+    api_key: str | None = Field(default=None, max_length=512)
 
 @app.post("/api/notebooks/{notebook_id}/podcasts")
 async def create_podcast(notebook_id: str, payload: PodcastIn):
