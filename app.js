@@ -68,10 +68,10 @@ $("backToLibrary").addEventListener("click",showLibrary);
 
 /* Mobile workspace navigation: switch views instead of following dead anchors. */
 const mobileNavTargets = {
-  "My material": "notesDrawer",
-  "Study space": "studyBoard",
-  "Sources": "sourcesDrawer",
-  "Review bank": "mistakeBank"
+  "Sources": "notesDrawer",
+  "Chat": "studyBoard",
+  "Studio": "studioPanel",
+  "Review": "mistakeBank"
 };
 document.querySelectorAll(".sidebar .side-link").forEach(link=>{
   link.addEventListener("click",event=>{
