@@ -76,7 +76,7 @@ function addProviderControls() {
   if (!topbar || $("scholarProvider")) return;
   const wrap = document.createElement("label");
   wrap.className = "scholar-provider-control";
-  wrap.innerHTML = `AI <select id="scholarProvider"><option value="ollama">Ollama</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="openai-compatible">OpenAI-compatible</option></select><input id="scholarModel" aria-label="Model name" placeholder="Model name" value="llama3.2">`;
+  wrap.innerHTML = `AI <select id="scholarProvider"><option value="ollama">Ollama</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="openai-compatible">OpenAI-compatible</option></select><input id="scholarModel" aria-label="Model name" placeholder="Model name" value="llama3.2"><input id="scholarApiKey" type="password" autocomplete="off" aria-label="Provider API key for this session" placeholder="API key (optional)">`;
   topbar.prepend(wrap);
   api("/api/config").then(config => {
     $("scholarProvider").value = config.provider || "ollama";
@@ -158,7 +158,7 @@ async function askServer(event) {
     const history = chatHistoryByNotebook.get(localId) || [];
     const result = await api(`/api/notebooks/${notebook}/chat`, {
       method:"POST", headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({question, provider:$("scholarProvider").value, model:$("scholarModel").value.trim(), history})
+      body:JSON.stringify({question, provider:$("scholarProvider").value, model:$("scholarModel").value.trim(), history, api_key:$("scholarApiKey").value.trim() || null})
     });
     history.push({role:"user", content:question}, {role:"assistant", content:result.answer});
     chatHistoryByNotebook.set(localId, history.slice(-12));
