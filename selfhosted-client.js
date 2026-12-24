@@ -158,14 +158,6 @@ function boot() {
   addSourceControls(); addProviderControls();
   const form = $("questionForm");
   if (form) form.addEventListener("submit", askServer, true);
-  const grid = $("notebookGrid");
-  if (grid) grid.addEventListener("click", event => {
-    const card = event.target.closest("[data-open-notebook]");
-    if (card) {
-      window.scholarCurrentNotebookId = card.dataset.openNotebook;
-      ensureNotebook(window.scholarCurrentNotebookId).then(refreshSources).catch(e => status(e.message));
-    }
-  }, true);
   const back = $("backToLibrary");
   if (back) back.addEventListener("click", () => { activeServerNotebook = null; }, true);
 }
