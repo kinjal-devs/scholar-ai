@@ -1,0 +1,170 @@
+/* Android-first workspace layer — additive overrides; desktop layout stays unchanged. */
+@media (max-width: 700px) {
+  html, body { min-height: 100%; }
+  body { padding-bottom: env(safe-area-inset-bottom); }
+  .app-shell { display: block; min-height: 100svh; }
+  .app-main {
+    min-height: 100svh;
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+
+  /* Compact Notion-style mobile workspace switcher. */
+  .sidebar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    width: 100%;
+    height: calc(66px + env(safe-area-inset-bottom));
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 2px;
+    padding: 6px 7px calc(6px + env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 1px solid rgba(231,235,226,.12);
+    background: rgba(22,26,27,.96);
+    backdrop-filter: blur(18px);
+    box-shadow: 0 -10px 30px rgba(0,0,0,.2);
+  }
+  .sidebar .brand,
+  .sidebar-bottom,
+  .sidebar-section > .eyebrow { display: none !important; }
+  .sidebar-section,
+  .sidebar-collection { display: contents !important; }
+  .side-link {
+    min-width: 0;
+    min-height: 48px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 3px;
+    padding: 4px 2px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    color: #929d96;
+    font-size: 9px;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .side-link.active {
+    border-color: rgba(169,188,174,.13);
+    background: rgba(169,188,174,.09);
+    color: #e4ebe3;
+  }
+  .side-icon {
+    display: block !important;
+    width: auto;
+    font-size: 17px;
+    line-height: 1;
+  }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    height: 54px;
+    gap: 8px;
+    padding: 0 14px;
+    background: rgba(17,19,21,.94);
+    backdrop-filter: blur(14px);
+  }
+  .topbar-actions { gap: 8px; }
+  #computeBadge, #cacheSize, #clearCacheBtn { display: none !important; }
+  #offlineStatus { font-size: 8px; }
+  .avatar { width: 25px; height: 25px; }
+
+  .library-home { padding: 34px 17px 28px; }
+  .library-intro { padding-bottom: 34px; }
+  .library-intro h1 { max-width: 11ch; font-size: clamp(39px, 11vw, 49px); }
+  .library-intro .subtitle { font-size: 12px; }
+  .create-notebook { width: 100%; min-height: 46px; }
+  .notebook-library-section { padding-top: 27px; }
+  .notebook-grid { grid-template-columns: minmax(0, 1fr); gap: 11px; }
+  .notebook-card { border-radius: 14px; }
+  .notebook-open { min-height: 94px; padding: 14px; }
+  .notebook-cover { width: 54px; height: 66px; }
+  .notebook-card-copy strong { font-size: 16px; }
+  .library-footnote { align-items: flex-start; font-size: 9px; line-height: 1.6; }
+
+  .workspace { padding: 18px 11px 16px; }
+  .canvas-heading { display: block; margin: 3px 2px 17px; }
+  .canvas-heading h1 { font-size: clamp(34px, 9vw, 41px); }
+  .canvas-heading .subtitle { max-width: 34ch; font-size: 11px; }
+  .canvas-heading-actions { margin-top: 12px; }
+  .workspace-canvas {
+    display: flex !important;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+    padding: 43px 9px 11px;
+    border-radius: 14px;
+  }
+  .canvas-grid-label { top: 15px; left: 13px; right: 13px; }
+  .notes-drawer.workspace-card {
+    order: 1;
+    width: 100% !important;
+    max-width: none !important;
+    padding: 13px;
+    border-radius: 12px;
+  }
+  .notes-drawer .drawer-heading h2 { font-size: 20px; }
+  .notes-drawer #notesInput {
+    width: 100% !important;
+    min-height: 125px;
+    height: 125px;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .notes-drawer .button { min-height: 42px; }
+  .study-stage { order: 2; width: 100%; margin: 0 !important; }
+  .study-stage .stage-heading { align-items: flex-start; gap: 10px; margin-bottom: 17px; }
+  .study-stage .stage-heading h2 { font-size: 29px; }
+  .study-stage .stage-heading .subtitle { font-size: 11px; }
+  .study-stage .workspace-toolbar { align-items: stretch; gap: 10px; }
+  .toolbar-label { font-size: 8px; }
+  .mode-switch { width: 100%; }
+  .mode { flex: 1; min-height: 38px; font-size: 11px; }
+  .study-stage .board-layout { grid-template-columns: minmax(0,1fr); gap: 11px; }
+  .study-stage .answer-card { min-height: 360px; border-radius: 13px; }
+  .study-stage .answer-output { min-height: 310px; padding: 18px 15px; font-size: 13px; line-height: 1.7; }
+  .study-stage .empty-state { margin: 38px auto 28px; }
+  .study-stage .empty-state h2 { font-size: 31px; }
+  .study-stage .board-aside { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 9px; }
+  .study-stage .mini-panel { min-width: 0; padding: 12px; border-radius: 12px; }
+  .studio-tools h3 { font-size: 19px; }
+  .studio-action { min-height: 43px; }
+  .sources-drawer, .mistake-bank { border-radius: 11px; }
+  .sources-toggle { min-height: 46px; }
+  .question-dock {
+    position: sticky;
+    bottom: calc(66px + env(safe-area-inset-bottom));
+    z-index: 12;
+    width: calc(100% - 20px);
+    margin: 0 auto;
+    padding: 8px 0 9px;
+    background: linear-gradient(180deg, rgba(17,19,21,0), rgba(17,19,21,.97) 22%);
+  }
+  .question-form {
+    gap: 7px;
+    padding: 7px 8px 7px 11px;
+    border-radius: 14px;
+    background: #202526;
+    box-shadow: 0 8px 26px rgba(0,0,0,.24);
+  }
+  .question-form textarea, #questionInput {
+    min-height: 39px;
+    font-size: 13px;
+  }
+  .ask { min-height: 38px; padding: 8px 10px; font-size: 10px; }
+  .privacy-note { padding: 0 4px; font-size: 8px; }
+}
+@media (max-width: 390px) {
+  .side-link { font-size: 8px; }
+  .side-icon { font-size: 16px; }
+  .study-stage .board-aside { grid-template-columns: minmax(0,1fr); }
+  .question-form { flex-wrap: wrap; }
+  .question-form textarea, #questionInput { flex: 1 1 65%; }
+  .ask { flex: 1 1 auto; }
+}
