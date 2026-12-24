@@ -45,84 +45,93 @@
       </header>
 
       <main class="workspace" id="workspaceHome">
-        <aside id="notesDrawer" class="drawer notes-drawer open">
-          <div class="drawer-heading">
-            <div><p class="eyebrow">YOUR MATERIAL</p><h2>Notes</h2></div>
-            <button class="icon-button" data-toggle="notesDrawer" aria-label="Collapse notes" aria-expanded="true">−</button>
+        <div class="canvas-heading">
+          <div>
+            <p class="eyebrow">YOUR PRIVATE KNOWLEDGE SPACE</p>
+            <h1>Settle in. <em>Let's study.</em></h1>
+            <p class="subtitle">A calm space for your notes, ideas and the things you're learning right now.</p>
           </div>
-          <div class="drawer-content">
-            <label class="sr-only" for="notesInput">Study notes</label>
-            <textarea id="notesInput" placeholder="Paste lecture notes, textbook extracts, or your own study material…"></textarea>
-            <div class="notes-meta"><span id="chunkCount">0 chunks</span><span id="notesCount">0 characters</span></div>
-            <button id="indexBtn" class="button primary full" type="button">Index notes <span aria-hidden="true">↗</span></button>
-            <button id="sampleNoteBtn" class="text-button" type="button">＋ Try a sample note</button>
-            <p id="indexStatus" class="helper" aria-live="polite">Notes are saved on this device. First use downloads local models; after that, supported devices can study offline.</p>
+          <div class="canvas-heading-actions">
+            <span class="canvas-presence"><i></i> LOCAL WORKSPACE</span>
+            <button class="button quiet small desktop-notes-restore" data-toggle="notesDrawer" type="button" aria-expanded="true">＋ Add material</button>
           </div>
-        </aside>
-
-        <section class="study-stage" id="studyBoard">
-          <div class="stage-heading">
-            <div>
-              <p class="eyebrow">YOUR PERSONAL LEARNING SPACE</p>
-              <h1>A place to think<br><em>things through.</em></h1>
-              <p class="subtitle">Bring your notes, make connections, and build understanding at your own pace.</p>
+        </div>
+        <div class="workspace-canvas" id="knowledgeCanvas" aria-label="Your study workspace">
+          <div class="canvas-grid-label"><span>STUDY BOARD</span><span>Arrange your space</span></div>
+          <aside id="notesDrawer" class="drawer notes-drawer workspace-card draggable-card open">
+            <div class="card-drag-handle drawer-heading" data-drag-handle>
+              <div><p class="eyebrow">YOUR MATERIAL</p><h2>Notes & sources</h2></div>
+              <button class="icon-button" data-toggle="notesDrawer" aria-label="Collapse notes" aria-expanded="true">−</button>
             </div>
-            <button class="button quiet mobile-notes" data-toggle="notesDrawer" type="button" aria-expanded="false">＋ Your notes</button>
-            <button class="button quiet small desktop-notes-restore" data-toggle="notesDrawer" type="button" aria-expanded="true">Show notes</button>
-          </div>
-
-          <div class="workspace-toolbar">
-            <div class="toolbar-label"><span class="toolbar-dot"></span> STUDY DESK <span class="toolbar-divider">/</span> ACTIVE SESSION</div>
-            <div class="mode-switch" role="group" aria-label="Study modes">
-              <button class="mode active" data-mode="explain" aria-pressed="true" type="button">Explain</button>
-              <button class="mode" data-mode="slides" aria-pressed="false" type="button">Slides</button>
-              <button class="mode" data-mode="quiz" aria-pressed="false" type="button">Quiz</button>
+            <div class="drawer-content">
+              <label class="sr-only" for="notesInput">Study notes</label>
+              <textarea id="notesInput" placeholder="Paste lecture notes, textbook extracts, or your own study material…"></textarea>
+              <div class="notes-meta"><span id="chunkCount">0 chunks</span><span id="notesCount">0 characters</span></div>
+              <button id="indexBtn" class="button primary full" type="button">Index notes <span aria-hidden="true">↗</span></button>
+              <button id="sampleNoteBtn" class="text-button" type="button">＋ Try a sample note</button>
+              <p id="indexStatus" class="helper" aria-live="polite">Notes are saved on this device. First use downloads local models; after that, supported devices can study offline.</p>
             </div>
-          </div>
+          </aside>
 
-          <div class="board-layout">
-            <article class="answer-card">
-              <div class="answer-top">
-                <div class="answer-label"><span class="pulse"></span><span id="answerState">READY WHEN YOU ARE</span></div>
-                <label class="tier-control">MODEL <select id="modelTier"><option value="lite" selected>Lite · 1B</option><option value="balanced">Balanced · 3B</option><option value="power">Power · 8B</option></select></label>
-                <button id="stopBtn" class="button danger small" type="button" hidden>Stop</button>
+          <section class="study-stage draggable-card" id="studyBoard">
+            <div class="stage-heading">
+              <div>
+                <p class="eyebrow">YOUR STUDY DESK</p>
+                <h2>What are you <em>working on?</em></h2>
+                <p class="subtitle">Ask questions, shape your notes into slides, or check what you remember.</p>
               </div>
-              <div id="answerOutput" class="answer-output" aria-live="polite">
-                <div class="empty-state">
-                  <div class="empty-icon">✳</div>
-                  <p class="eyebrow">A FRESH PAGE</p>
-                  <h2>Your notes,<br>seen differently.</h2>
-                  <p>Start with a thought, a lecture, or a difficult paragraph. Scholar can explain it, shape it into slides, or help you test what you know — using only your indexed material.</p>
-                  <p class="welcome-hint">Add your material in the left panel, then index it to begin.</p>
+              <button class="button quiet mobile-notes" data-toggle="notesDrawer" type="button" aria-expanded="false">＋ Your notes</button>
+            </div>
+            <div class="workspace-toolbar">
+              <div class="toolbar-label"><span class="toolbar-dot"></span> STUDY SESSION <span class="toolbar-divider">/</span> GROUNDED IN YOUR NOTES</div>
+              <div class="mode-switch" role="group" aria-label="Study modes">
+                <button class="mode active" data-mode="explain" aria-pressed="true" type="button">Explain</button>
+                <button class="mode" data-mode="slides" aria-pressed="false" type="button">Slides</button>
+                <button class="mode" data-mode="quiz" aria-pressed="false" type="button">Quiz</button>
+              </div>
+            </div>
+            <div class="board-layout">
+              <article class="answer-card">
+                <div class="answer-top">
+                  <div class="answer-label"><span class="pulse"></span><span id="answerState">READY WHEN YOU ARE</span></div>
+                  <label class="tier-control">MODEL <select id="modelTier"><option value="lite" selected>Lite · 1B</option><option value="balanced">Balanced · 3B</option><option value="power">Power · 8B</option></select></label>
+                  <button id="stopBtn" class="button danger small" type="button" hidden>Stop</button>
                 </div>
+                <div id="answerOutput" class="answer-output" aria-live="polite">
+                  <div class="empty-state">
+                    <div class="empty-icon">✳</div>
+                    <p class="eyebrow">A FRESH PAGE</p>
+                    <h2>Your ideas<br>start here.</h2>
+                    <p>Index your material, then ask Scholar to explain a difficult concept, create a slide outline, or quiz you — with answers grounded in your own sources.</p>
+                    <p class="welcome-hint">Your study space will grow around the material you bring in.</p>
+                  </div>
+                </div>
+              </article>
+              <div class="board-aside">
+                <section class="mini-panel draggable-card">
+                  <div class="mini-panel-heading"><span class="eyebrow">IN THIS SPACE</span><span class="panel-mark">01</span></div>
+                  <div class="mini-panel-content"><span class="mini-icon">▤</span><div><strong>Your material</strong><p>Notes and sources are the foundation for every answer.</p></div></div>
+                  <a href="#notesDrawer" class="panel-link">Open notes <span>↗</span></a>
+                </section>
+                <section class="mini-panel model-panel">
+                  <div class="mini-panel-heading"><span class="eyebrow">LOCAL TUTOR</span><span class="panel-mark">02</span></div>
+                  <div class="model-orbit"><span class="orbit-ring"></span><span class="orbit-core">S</span></div>
+                  <strong>Private by design.</strong>
+                  <p>Answers are generated on your device when a supported local model is available.</p>
+                </section>
               </div>
-            </article>
-
-            <div class="board-aside">
-              <section class="mini-panel">
-                <div class="mini-panel-heading"><span class="eyebrow">IN THIS SPACE</span><span class="panel-mark">01</span></div>
-                <div class="mini-panel-content"><span class="mini-icon">▤</span><div><strong>Your material</strong><p>Notes become the foundation for every answer.</p></div></div>
-                <a href="#notesDrawer" class="panel-link">Open notes <span>↗</span></a>
-              </section>
-              <section class="mini-panel model-panel">
-                <div class="mini-panel-heading"><span class="eyebrow">LOCAL TUTOR</span><span class="panel-mark">02</span></div>
-                <div class="model-orbit"><span class="orbit-ring"></span><span class="orbit-core">S</span></div>
-                <strong>Private by design.</strong>
-                <p>Answers are generated on your device when a supported local model is available.</p>
-              </section>
             </div>
-          </div>
-
-          <section id="sourcesDrawer" class="drawer sources-drawer">
-            <button class="sources-toggle" data-toggle="sourcesDrawer" aria-expanded="false" type="button"><span>▤ &nbsp;Sources used <span id="sourceCount" class="count">0</span></span><span>⌄</span></button>
-            <div id="sourcesList" class="sources-list" hidden><p class="helper">Relevant passages will appear here after you ask a question.</p></div>
+            <section id="sourcesDrawer" class="drawer sources-drawer">
+              <button class="sources-toggle" data-toggle="sourcesDrawer" aria-expanded="false" type="button"><span>▤ &nbsp;Sources used <span id="sourceCount" class="count">0</span></span><span>⌄</span></button>
+              <div id="sourcesList" class="sources-list" hidden><p class="helper">Relevant passages will appear here after you ask a question.</p></div>
+            </section>
+            <section class="mistake-bank drawer" id="mistakeBank">
+              <button class="sources-toggle" id="mistakeToggle" aria-expanded="false" type="button"><span>↺ &nbsp;Review bank <span class="count" id="mistakeCount">0</span></span><span>⌄</span></button>
+              <div id="mistakeContent" class="mistake-content" hidden><p class="helper">Save a quiz you want to revisit. This list is stored separately from model cache.</p><div id="mistakeList"></div></div>
+            </section>
+            <section class="session-receipt" id="sessionReceipt" hidden><span class="eyebrow">SESSION RECEIPT</span><p id="receiptText"></p></section>
           </section>
-          <section class="mistake-bank drawer" id="mistakeBank">
-            <button class="sources-toggle" id="mistakeToggle" aria-expanded="false" type="button"><span>↺ &nbsp;Review bank <span class="count" id="mistakeCount">0</span></span><span>⌄</span></button>
-            <div id="mistakeContent" class="mistake-content" hidden><p class="helper">Save a quiz you want to revisit. This list is stored separately from model cache.</p><div id="mistakeList"></div></div>
-          </section>
-          <section class="session-receipt" id="sessionReceipt" hidden><span class="eyebrow">SESSION RECEIPT</span><p id="receiptText"></p></section>
-        </section>
+        </div>
       </main>
 
       <footer class="question-dock">
