@@ -13,6 +13,7 @@
   <div class="app-shell">
     <header class="topbar">
       <a class="brand" href="./"><span class="brand-mark">S</span>Scholar</a>
+      <nav class="top-modes" aria-label="Study modes"><button class="mode active" data-mode="explain" aria-pressed="true">Explain</button><button class="mode" data-mode="slides" aria-pressed="false">Slides</button><button class="mode" data-mode="quiz" aria-pressed="false">Quiz</button></nav>
       <div class="status-area">
         <span id="computeBadge" class="status-pill">Checking compute…</span>
         <span id="cacheSize" class="status-pill subtle">Cache: checking…</span>
@@ -27,25 +28,24 @@
           <textarea id="notesInput" placeholder="Paste lecture notes, textbook extracts, or your own study material…"></textarea>
           <div class="notes-meta"><span id="chunkCount">0 chunks</span><span id="notesCount">0 characters</span></div>
           <button id="indexBtn" class="button primary full" type="button">Index Notes</button>
-          <p id="indexStatus" class="helper" aria-live="polite">Your notes stay in this tab. Indexing downloads an embedding model on first use.</p>
+          <button id="sampleNoteBtn" class="text-button" type="button">Try a sample note</button><p id="indexStatus" class="helper" aria-live="polite">Your notes stay in this tab. Indexing downloads an embedding model on first use.</p>
         </div>
       </aside>
       <section class="study-stage">
-        <div class="stage-heading"><div><p class="eyebrow">YOUR PERSONAL STUDY SPACE</p><h1>What are we learning today?</h1><p class="subtitle">Ask questions grounded in the notes you have indexed.</p></div><button class="button quiet mobile-notes" data-toggle="notesDrawer" type="button">Notes</button></div>
-        <div class="mode-row" role="group" aria-label="Answer mode">
-          <button class="mode active" data-mode="explain" aria-pressed="true">Explain</button>
-          <button class="mode" data-mode="slides" aria-pressed="false">Slides</button>
-          <button class="mode" data-mode="quiz" aria-pressed="false">Quiz</button>
+        <div class="stage-heading"><div><p class="eyebrow">A QUIETER WAY TO LEARN</p><h1>Settle in. Let’s study.</h1><p class="subtitle">A focused desk for the things you’re learning right now.</p></div><button class="button quiet mobile-notes" data-toggle="notesDrawer" type="button">Your notes</button></div>
+        <div class="mode-row" role="group" aria-label="Tutor model">
           <label class="tier-control">Tutor<select id="modelTier"><option value="lite">Lite · 1B</option><option value="balanced" selected>Balanced · 3B</option><option value="power">Power · 8B</option></select></label>
         </div>
         <article class="answer-card">
           <div class="answer-top"><div class="answer-label"><span class="pulse"></span><span id="answerState">READY WHEN YOU ARE</span></div><button id="stopBtn" class="button danger small" type="button" hidden>Stop</button></div>
-          <div id="answerOutput" class="answer-output" aria-live="polite"><div class="empty-state"><div class="empty-icon">✳</div><h2>Your notes, made clearer.</h2><p>Index your notes, ask a question, and Scholar will answer using the passages it finds relevant.</p></div></div>
+          <div id="answerOutput" class="answer-output" aria-live="polite"><div class="empty-state"><div class="empty-icon">✳</div><p class="eyebrow">WELCOME TO YOUR STUDY DESK</p><h2>Your notes, made clearer.</h2><p>Bring one small section of your studies. Scholar will help you understand it, make a slide outline, or quiz you—using only what you indexed.</p><p class="welcome-hint">Start with a sample note, or paste your own in the Notes drawer.</p></div></div>
         </article>
         <section id="sourcesDrawer" class="drawer sources-drawer">
           <button class="sources-toggle" data-toggle="sourcesDrawer" aria-expanded="false" type="button"><span>▤ Sources Used <span id="sourceCount" class="count">0</span></span><span>⌄</span></button>
           <div id="sourcesList" class="sources-list" hidden><p class="helper">Relevant passages will appear here after you ask a question.</p></div>
         </section>
+        <section class="mistake-bank drawer" id="mistakeBank"><button class="sources-toggle" id="mistakeToggle" aria-expanded="false" type="button"><span>↺ Mistake Bank <span class="count" id="mistakeCount">0</span></span><span>⌄</span></button><div id="mistakeContent" class="mistake-content" hidden><p class="helper">Save a quiz you want to revisit. This list is stored separately from model cache.</p><div id="mistakeList"></div></div></section>
+        <section class="session-receipt" id="sessionReceipt" hidden><span class="eyebrow">SESSION RECEIPT</span><p id="receiptText"></p></section>
       </section>
     </main>
     <footer class="question-dock"><form id="questionForm" class="question-form"><label class="sr-only" for="questionInput">Ask about your notes</label><textarea id="questionInput" rows="1" placeholder="Ask anything about your indexed notes…" required></textarea><button id="askBtn" class="button primary ask" type="submit">Ask Scholar ↗</button></form><p class="privacy-note">Private by design · Runs in your browser · Answers are limited to your indexed notes</p></footer>
