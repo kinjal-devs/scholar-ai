@@ -7,3 +7,6 @@
 .scholar-podcast-output audio{display:block;margin:12px 0}
 .scholar-import-tools .helper{overflow-wrap:anywhere}
 @media(max-width:850px){.scholar-provider-control{max-width:100%;order:5}.topbar-actions{flex-wrap:wrap}.scholar-podcast-settings .web-import-row{display:grid;grid-template-columns:1fr 1fr}}
+
+.scholar-provider-control #scholarApiKey{width:145px}
+@media(max-width:850px){.scholar-provider-control #scholarApiKey{width:115px}}
