@@ -2,7 +2,12 @@ const $=id=>document.getElementById(id);
 const notes=$("notesInput"),question=$("questionInput"),output=$("answerOutput");
 const indexStatus=$("indexStatus"),answerState=$("answerState"),askBtn=$("askBtn"),indexBtn=$("indexBtn");
 const rag=new Worker("./rag-worker.js",{type:"module"}),llm=new Worker("./llm-worker.js",{type:"module"});
-let mode="explain",indexed=false,sources=[],activeRequest=false,toastTimer;
+let mode="explain",indexed=false,sources=[],activeRequest=false,toastTimer,currentStudyQuestion="";
+const MISTAKES_KEY="scholar-mistake-bank-v1";
+function readMistakes(){try{return JSON.parse(localStorage.getItem(MISTAKES_KEY)||"[]");}catch{return[];}}
+function renderMistakes(){const items=readMistakes();$("mistakeCount").textContent=String(items.length);$("mistakeList").innerHTML=items.length?items.map((item,i)=>`<div class="mistake-row"><p>${escapeHTML(item.question)}</p><button class="button quiet small" data-retry="${i}" type="button">Retry This</button></div>`).join(""):`<p class="helper">Nothing saved yet. After a quiz, save a question set here to revisit it.</p>`;}
+function saveMistake(questionText){const items=readMistakes();items.unshift({question:questionText,createdAt:Date.now()});localStorage.setItem(MISTAKES_KEY,JSON.stringify(items.slice(0,30)));renderMistakes();}
+function showReceipt(questionText){$("sessionReceipt").hidden=false;$("receiptText").textContent=`Covered: ${questionText}. Next revisit: ${readMistakes()[0]?.question||"Try a short quiz to find something worth reviewing."}`;}
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),3000);}
 function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function setBusy(b){activeRequest=b;askBtn.disabled=b;indexBtn.disabled=b; $("stopBtn").hidden=!b;}
@@ -24,6 +29,11 @@ document.querySelectorAll("[data-toggle]").forEach(btn=>btn.addEventListener("cl
   if(target.id==="notesDrawer"){target.classList.toggle("collapsed");target.classList.toggle("open");}
   else{const list=$("sourcesList"),open=list.hidden;list.hidden=!open;btn.setAttribute("aria-expanded",String(open));}
 }));
+$("sampleNoteBtn").addEventListener("click",()=>{notes.value="Photosynthesis is the process by which green plants use light energy to convert carbon dioxide and water into glucose and oxygen. Chlorophyll in chloroplasts absorbs light. The process has two broad stages: light-dependent reactions and the Calvin cycle. The overall process stores energy in chemical form. Plants use glucose for respiration, growth, and storage.";
+  updateMeta();indexStatus.textContent="Sample note added. Select Index Notes when you are ready.";notes.focus();});
+$("mistakeToggle").addEventListener("click",()=>{const open=$("mistakeContent").hidden;$("mistakeContent").hidden=!open;$("mistakeToggle").setAttribute("aria-expanded",String(open));});
+$("mistakeList").addEventListener("click",e=>{const btn=e.target.closest("[data-retry]");if(!btn)return;const item=readMistakes()[Number(btn.dataset.retry)];if(!item)return;question.value=item.question;mode="quiz";document.querySelectorAll("[data-mode]").forEach(b=>{const on=b.dataset.mode==="quiz";b.classList.toggle("active",on);b.setAttribute("aria-pressed",String(on));});question.focus();toast("Ready to retry this quiz.");});
+renderMistakes();
 indexBtn.addEventListener("click",()=>{
   if(!notes.value.trim()){toast("Paste your notes before indexing.");return;}
   indexed=false;indexStatus.textContent="Preparing your notes…";$("chunkCount").textContent="Indexing…";setBusy(true);rag.postMessage({type:"index",text:notes.value});
@@ -69,7 +79,7 @@ llm.addEventListener("message",e=>{
     if(output.querySelector(".empty-state")||output.textContent.includes("Generating a grounded answer"))output.innerHTML="";
     output.dataset.raw=(output.dataset.raw||"")+d.token;output.innerHTML=renderMarkdown(output.dataset.raw);
   }
-  if(d.type==="done"){setBusy(false);answerState.textContent="ANSWER READY";delete output.dataset.raw;}
+  if(d.type==="done"){setBusy(false);answerState.textContent="ANSWER READY";delete output.dataset.raw;showReceipt(currentStudyQuestion||"your indexed notes");if(mode==="quiz"&&output.textContent.trim()){const save=document.createElement("button");save.className="button quiet small save-quiz";save.type="button";save.textContent="Save this quiz to Mistake Bank";save.addEventListener("click",()=>{saveMistake(currentStudyQuestion||"Review my last quiz");save.remove();toast("Saved to Mistake Bank.");});output.appendChild(save);}}
   if(d.type==="error"){setBusy(false);answerState.textContent="TUTOR UNAVAILABLE";output.innerHTML=`<p>${escapeHTML(d.message)}</p>`;delete output.dataset.raw;}
 });
 $("stopBtn").addEventListener("click",()=>{llm.postMessage({type:"abort"});setBusy(false);answerState.textContent="STOPPED";});
@@ -93,5 +103,5 @@ $("clearCacheBtn").addEventListener("click",async()=>{
     await cacheSize();toast("Requested model-cache cleanup. Browser-managed storage may remain.");
   }catch{toast("The browser blocked cache cleanup. Use site storage settings.");}
 });
-$("computeBadge").textContent=navigator.gpu?"WebGPU available":"CPU · retrieval only";
+$("computeBadge").textContent=navigator.gpu?"WebGPU ready":"CPU · retrieval only";
 cacheSize();
