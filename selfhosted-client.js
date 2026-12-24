@@ -1,0 +1,173 @@
+const API = window.SCHOLAR_API_URL || "http://127.0.0.1:8001";
+const $ = (id) => document.getElementById(id);
+const mapKey = "scholar-server-notebook-map-v1";
+let serverMap = {};
+try { serverMap = JSON.parse(localStorage.getItem(mapKey) || "{}"); } catch {}
+let activeServerNotebook = null;
+
+async function api(path, options = {}) {
+  const response = await fetch(API + path, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || data.message || response.statusText);
+  return data;
+}
+function saveMap() { localStorage.setItem(mapKey, JSON.stringify(serverMap)); }
+async function ensureNotebook(localId) {
+  if (serverMap[localId]) { activeServerNotebook = serverMap[localId]; return activeServerNotebook; }
+  const name = $("activeNotebookTitle")?.textContent?.trim() || "My notebook";
+  const created = await api("/api/notebooks", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({name})
+  });
+  serverMap[localId] = created.id; saveMap();
+  activeServerNotebook = created.id;
+  return created.id;
+}
+function localNotebookId() {
+  const match = Object.keys(serverMap).find(k => k === window.scholarCurrentNotebookId);
+  return match || document.querySelector(".app-main")?.classList.contains("notebook-open") ? (window.scholarCurrentNotebookId || "notebook-default") : "notebook-default";
+}
+function addSourceControls() {
+  const drawer = document.querySelector("#notesDrawer .drawer-content");
+  if (!drawer || $("scholarUploadInput")) return;
+  const block = document.createElement("section");
+  block.className = "scholar-import-tools";
+  block.innerHTML = `
+    <div class="import-divider"></div>
+    <p class="eyebrow">IMPORT SOURCES</p>
+    <label class="button quiet full" for="scholarUploadInput">＋ Upload PDF, audio, video or document</label>
+    <input id="scholarUploadInput" type="file" accept=".pdf,.docx,.txt,.md,.csv,.html,.htm,.mp3,.wav,.m4a,.mp4,.mov,.mkv,.webm,.aac,.flac" multiple hidden>
+    <div class="web-import-row"><input id="scholarWebUrl" type="url" placeholder="Paste a web page URL"><button id="scholarAddWeb" class="button quiet small" type="button">Add URL</button></div>
+    <p id="scholarImportStatus" class="helper" aria-live="polite">Imported sources are stored in your local Docker volume.</p>
+    <div id="scholarSourceList" class="scholar-source-list"></div>
+    <button id="scholarPodcastBtn" class="button quiet full" type="button">✦ Generate two-speaker podcast</button>
+    <div id="scholarPodcastOutput" class="scholar-podcast-output" hidden></div>`;
+  drawer.append(block);
+  $("scholarUploadInput").addEventListener("change", uploadFiles);
+  $("scholarAddWeb").addEventListener("click", addWebSource);
+  $("scholarPodcastBtn").addEventListener("click", generatePodcast);
+}
+function addProviderControls() {
+  const topbar = document.querySelector(".topbar-actions");
+  if (!topbar || $("scholarProvider")) return;
+  const wrap = document.createElement("label");
+  wrap.className = "scholar-provider-control";
+  wrap.innerHTML = `AI <select id="scholarProvider"><option value="ollama">Ollama</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="openai-compatible">OpenAI-compatible</option></select><input id="scholarModel" aria-label="Model name" placeholder="Model name" value="llama3.2">`;
+  topbar.prepend(wrap);
+  api("/api/config").then(config => {
+    $("scholarProvider").value = config.provider || "ollama";
+    $("scholarModel").value = config.model || "llama3.2";
+  }).catch(() => {});
+}
+async function refreshSources() {
+  if (!activeServerNotebook) return;
+  const items = await api(`/api/notebooks/${activeServerNotebook}/sources`);
+  const list = $("scholarSourceList");
+  if (!list) return;
+  list.innerHTML = items.length ? items.map(s => `<div class="scholar-source-row"><span>${escapeText(s.name)}</span><small>${escapeText(s.kind)} · ${escapeText(s.status)}</small><button type="button" data-delete-source="${s.id}" aria-label="Remove ${escapeText(s.name)}">×</button></div>`).join("") : "<p class='helper'>No imported files yet.</p>";
+  list.querySelectorAll("[data-delete-source]").forEach(btn => btn.addEventListener("click", async () => {
+    try { await api("/api/sources/" + btn.dataset.deleteSource, {method:"DELETE"}); await refreshSources(); }
+    catch (e) { status(e.message); }
+  }));
+}
+function escapeText(value) {
+  return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function status(message) { const el = $("scholarImportStatus"); if (el) el.textContent = message; }
+async function uploadFiles(event) {
+  const files = [...event.target.files];
+  if (!files.length) return;
+  try {
+    const localId = window.scholarCurrentNotebookId || "notebook-default";
+    const notebook = await ensureNotebook(localId);
+    for (const file of files) {
+      status("Importing " + file.name + "…");
+      const form = new FormData(); form.append("file", file);
+      await api(`/api/notebooks/${notebook}/sources/upload`, {method:"POST", body:form});
+    }
+    status(files.length + " source(s) imported and indexed.");
+    await refreshSources();
+  } catch (e) { status("Import failed: " + e.message); }
+  event.target.value = "";
+}
+async function addWebSource() {
+  const input = $("scholarWebUrl");
+  if (!input.value.trim()) return;
+  try {
+    const notebook = await ensureNotebook(window.scholarCurrentNotebookId || "notebook-default");
+    status("Importing web page…");
+    await api(`/api/notebooks/${notebook}/sources/web`, {
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({url:input.value.trim()})
+    });
+    input.value = ""; status("Web page imported and indexed."); await refreshSources();
+  } catch (e) { status("Import failed: " + e.message); }
+}
+function renderAnswer(answer, citations) {
+  const output = $("answerOutput");
+  output.replaceChildren();
+  const article = document.createElement("article");
+  article.className = "scholar-server-answer";
+  const body = document.createElement("p");
+  body.textContent = answer;
+  article.append(body);
+  const refs = document.createElement("div");
+  refs.className = "scholar-server-citations";
+  refs.textContent = "Retrieved sources: " + citations.map(c => c.name + (c.page ? " · p. " + c.page : "")).join("; ");
+  article.append(refs); output.append(article);
+}
+async function askServer(event) {
+  event.preventDefault(); event.stopImmediatePropagation();
+  const question = $("questionInput")?.value?.trim();
+  if (!question) return;
+  const button = $("askBtn"); button.disabled = true;
+  $("answerState").textContent = "SEARCHING YOUR NOTEBOOK";
+  try {
+    const notebook = await ensureNotebook(window.scholarCurrentNotebookId || "notebook-default");
+    const result = await api(`/api/notebooks/${notebook}/chat`, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({question, provider:$("scholarProvider").value, model:$("scholarModel").value.trim()})
+    });
+    renderAnswer(result.answer, result.citations || []);
+    $("answerState").textContent = "ANSWERED FROM YOUR SOURCES";
+    $("questionInput").value = "";
+    await refreshSources();
+  } catch (e) {
+    $("answerState").textContent = "COULD NOT ANSWER";
+    renderAnswer(e.message, []);
+  } finally { button.disabled = false; }
+}
+async function generatePodcast() {
+  const btn = $("scholarPodcastBtn"); btn.disabled = true; btn.textContent = "Preparing conversation…";
+  try {
+    const notebook = await ensureNotebook(window.scholarCurrentNotebookId || "notebook-default");
+    const result = await api(`/api/notebooks/${notebook}/podcasts`, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({title:"Research conversation", duration_minutes:8, host_a:"Alex", host_b:"Sam",
+        provider:$("scholarProvider").value, model:$("scholarModel").value.trim()})
+    });
+    const box = $("scholarPodcastOutput"); box.hidden = false; box.replaceChildren();
+    const heading = document.createElement("h3"); heading.textContent = result.title; box.append(heading);
+    for (const turn of result.episodes) {
+      const p = document.createElement("p"); p.textContent = (turn.speaker === "A" ? "Alex: " : "Sam: ") + turn.text; box.append(p);
+    }
+    const note = document.createElement("small"); note.textContent = result.audio_note; box.append(note);
+  } catch (e) { status("Podcast failed: " + e.message); }
+  finally { btn.disabled = false; btn.textContent = "✦ Generate two-speaker podcast"; }
+}
+function boot() {
+  addSourceControls(); addProviderControls();
+  const form = $("questionForm");
+  if (form) form.addEventListener("submit", askServer, true);
+  const grid = $("notebookGrid");
+  if (grid) grid.addEventListener("click", event => {
+    const card = event.target.closest("[data-open-notebook]");
+    if (card) {
+      window.scholarCurrentNotebookId = card.dataset.openNotebook;
+      ensureNotebook(window.scholarCurrentNotebookId).then(refreshSources).catch(e => status(e.message));
+    }
+  }, true);
+  const back = $("backToLibrary");
+  if (back) back.addEventListener("click", () => { activeServerNotebook = null; }, true);
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+else boot();
