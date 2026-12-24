@@ -17,7 +17,7 @@ from typing import Any
 import httpx
 import trafilatura
 from docx import Document
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile\nfrom fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
@@ -357,12 +357,61 @@ async def create_podcast(notebook_id: str, payload: PodcastIn):
     except (ValueError, json.JSONDecodeError) as exc:
         raise HTTPException(502, f"Podcast script generation failed: {exc}") from exc
     pid = str(uuid.uuid4())
+    audio_path = None
+    audio_note = "Script generated. Configure TTS_BASE_URL to render the two speakers as audio."
+    tts_base = os.getenv("TTS_BASE_URL", "").rstrip("/")
+    if tts_base:
+        podcast_dir = DATA_DIR / "podcasts"
+        podcast_dir.mkdir(parents=True, exist_ok=True)
+        segment_paths = []
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(180)) as client:
+                for index, turn in enumerate(episodes):
+                    voice = payload.voice_a if turn["speaker"] == "A" else payload.voice_b
+                    endpoint = tts_base if tts_base.endswith("/v1/audio/speech") else tts_base + "/v1/audio/speech"
+                    headers = {}
+                    if os.getenv("TTS_API_KEY"):
+                        headers["Authorization"] = "Bearer " + os.getenv("TTS_API_KEY", "")
+                    response = await client.post(endpoint, headers=headers, json={
+                        "model": os.getenv("TTS_MODEL", "kokoro"),
+                        "voice": voice, "input": turn["text"], "response_format": "mp3"
+                    })
+                    response.raise_for_status()
+                    segment = podcast_dir / f"{pid}_{index:04d}.mp3"
+                    segment.write_bytes(response.content)
+                    segment_paths.append(segment)
+            concat_file = podcast_dir / f"{pid}_concat.txt"
+            concat_file.write_text("".join(f"file '{p.as_posix()}'\\n" for p in segment_paths), encoding="utf-8")
+            final_audio = podcast_dir / f"{pid}.mp3"
+            result = subprocess.run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i",
+                                     str(concat_file), "-c:a", "libmp3lame", "-q:a", "3", str(final_audio)],
+                                    capture_output=True, text=True, timeout=300)
+            if result.returncode != 0:
+                raise RuntimeError(result.stderr[-1200:])
+            audio_path = str(final_audio)
+            audio_note = "Two-speaker audio rendered with the configured TTS service."
+        except Exception as exc:
+            audio_note = f"Script saved, but TTS rendering failed: {exc}"
+        finally:
+            for segment in segment_paths:
+                segment.unlink(missing_ok=True)
+            (podcast_dir / f"{pid}_concat.txt").unlink(missing_ok=True)
     with db() as c:
         c.execute("INSERT INTO podcasts VALUES(?,?,?,?,?,?)",
-                  (pid, notebook_id, payload.title, json.dumps(script, ensure_ascii=False), None, now()))
+                  (pid, notebook_id, payload.title, json.dumps(script, ensure_ascii=False), audio_path, now()))
     return {"id": pid, "title": payload.title, "speakers": {"A": payload.host_a, "B": payload.host_b},
-            "episodes": episodes, "audio_ready": False,
-            "audio_note": "Podcast script generated. Configure a local TTS endpoint to render multi-voice audio."}
+            "episodes": episodes, "audio_ready": bool(audio_path),
+            "audio_url": f"/api/podcasts/{pid}/audio" if audio_path else None,
+            "audio_note": audio_note}
+
+@app.get("/api/podcasts/{podcast_id}/audio")
+async def get_podcast_audio(podcast_id: str):
+    with db() as c:
+        row = c.execute("SELECT audio_path,title FROM podcasts WHERE id=?", (podcast_id,)).fetchone()
+    if not row or not row["audio_path"] or not Path(row["audio_path"]).is_file():
+        raise HTTPException(404, "Podcast audio is not available. Configure TTS_BASE_URL and generate it again.")
+    return FileResponse(row["audio_path"], media_type="audio/mpeg",
+                        filename=Path(row["audio_path"]).name)
 
 @app.get("/api/notebooks/{notebook_id}/podcasts")
 async def list_podcasts(notebook_id: str):
