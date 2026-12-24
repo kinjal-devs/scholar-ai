@@ -104,22 +104,24 @@ function openNotesDB(){
 }
 async function persistNotes(){
   if(!("indexedDB" in window))return;
+  const notebookId=currentNotebookId,noteValue=notes.value;
   const db=await openNotesDB();
   try{
     await new Promise((resolve,reject)=>{
       const tx=db.transaction(NOTES_STORE,"readwrite");
-      tx.objectStore(NOTES_STORE).put(notes.value,"current-notes:"+currentNotebookId);
+      tx.objectStore(NOTES_STORE).put(noteValue,"current-notes:"+notebookId);
       tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
     });
   }finally{db.close();}
 }
 async function restoreDraftNotes(){
   if(!("indexedDB" in window))return;
+  const notebookId=currentNotebookId;
   let db;
   try{
     db=await openNotesDB();
     const saved=await new Promise((resolve,reject)=>{
-      const tx=db.transaction(NOTES_STORE,"readonly"),request=tx.objectStore(NOTES_STORE).get("current-notes:"+currentNotebookId);
+      const tx=db.transaction(NOTES_STORE,"readonly"),request=tx.objectStore(NOTES_STORE).get("current-notes:"+notebookId);
       request.onsuccess=()=>resolve(request.result||"");request.onerror=()=>reject(request.error);
     });
     if(typeof saved==="string"&&saved){notes.value=saved;updateMeta();indexStatus.textContent="Your saved notes were restored from this device. Re-index them to continue studying.";}
