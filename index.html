@@ -28,7 +28,7 @@
       </div>
       <div class="sidebar-bottom">
         <div class="local-note"><span class="local-dot"></span><span>Private workspace<br><small>Saved on this device</small></span></div>
-        <div class="sidebar-status"><span id="offlineStatus" class="status-pill subtle">Checking connection…</span></div>
+        <div class="sidebar-status"><span class="status-pill subtle">Local-first · private</span></div>
       </div>
     </aside>
 
@@ -37,6 +37,7 @@
         <div class="breadcrumb"><span>My workspace</span><span class="crumb-sep">/</span><strong>Home</strong></div>
         <div class="topbar-actions">
           <span id="computeBadge" class="status-pill">Checking compute…</span>
+          <span id="offlineStatus" class="status-pill subtle">Checking connection…</span>
           <span id="cacheSize" class="status-pill subtle">Cache: checking…</span>
           <button id="clearCacheBtn" class="button quiet small" type="button">Clear model cache</button>
           <div class="avatar" aria-label="Local workspace">S</div>
@@ -44,7 +45,7 @@
       </header>
 
       <main class="workspace" id="workspaceHome">
-        <aside id="notesDrawer" class="drawer notes-drawer">
+        <aside id="notesDrawer" class="drawer notes-drawer open">
           <div class="drawer-heading">
             <div><p class="eyebrow">YOUR MATERIAL</p><h2>Notes</h2></div>
             <button class="icon-button" data-toggle="notesDrawer" aria-label="Collapse notes" aria-expanded="true">−</button>
