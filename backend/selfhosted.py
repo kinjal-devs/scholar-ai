@@ -132,11 +132,11 @@ def extract_file(path: Path, filename: str) -> tuple[str, str, list[tuple[int | 
         return raw, "text", []
     if ext in {".mp3", ".wav", ".m4a", ".mp4", ".mov", ".mkv", ".webm", ".aac", ".flac"}:
         media_rows = transcribe_media(path)
-        transcript = "\\n".join(f"[{timestamp:.1f}s] {body}" for _, timestamp, body in media_rows)
+        transcript = "\n".join(f"[{timestamp:.1f}s] {body}" for _, timestamp, body in media_rows)
         return transcript, "video" if ext in {".mp4", ".mov", ".mkv", ".webm"} else "audio", media_rows
     raise ValueError(f"Unsupported file type: {ext or 'unknown'}")
 
-def transcribe_media(path: Path) -> str:
+def transcribe_media(path: Path) -> list[tuple[int | None, float | None, str]]:
     try:
         from faster_whisper import WhisperModel
     except ImportError as exc:
@@ -145,7 +145,8 @@ def transcribe_media(path: Path) -> str:
     model = WhisperModel(model_name, device=os.getenv("WHISPER_DEVICE", "cpu"),
                          compute_type=os.getenv("WHISPER_COMPUTE_TYPE", "int8"))
     segments, _ = model.transcribe(str(path), vad_filter=True)
-    return "\n".join(f"[{s.start:.1f}s] {s.text.strip()}" for s in segments)
+    return [(None, float(segment.start), segment.text.strip())
+            for segment in segments if segment.text.strip()]
 
 @app.get("/health")
 async def health():
@@ -350,7 +351,7 @@ async def chat(notebook_id: str, payload: ChatIn):
     try:
         answer = await generate(payload.provider or os.getenv("SCHOLAR_PROVIDER", "ollama"),
                                 payload.model or os.getenv("SCHOLAR_MODEL", ""), system,
-                                f"NOTEBOOK SOURCES:\n{context}\n\nQUESTION:\n{payload.question}")
+                                f"NOTEBOOK SOURCES:\n{context}\n\nQUESTION:\n{payload.question}", payload.history)
     except httpx.HTTPError as exc:
         raise HTTPException(502, f"Model provider request failed: {exc}") from exc
     citations = [{"source_id": x["source_id"], "name": x["name"], "page": x["page"], "timestamp": x["timestamp"]}
