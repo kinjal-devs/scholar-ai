@@ -2,20 +2,22 @@
 let extractorPromise;
 let chunks=[];
 let vectors=[];
+let activeRequestId=null;
 const MODEL="mixedbread-ai/mxbai-embed-xsmall-v1";
 const CHUNK=400, OVERLAP=60;
-const send=(type,extra={})=>self.postMessage({type,...extra});
-async function extractor(){
+const send=(type,requestId,extra={})=>self.postMessage({type,requestId,...extra});
+const isActive=requestId=>requestId!==null&&requestId===activeRequestId;
+async function extractor(requestId){
   if(!extractorPromise){
     extractorPromise=(async()=>{
-      send("progress",{message:"Loading embedding model. First use downloads model files."});
+      send("progress",requestId,{message:"Loading embedding model. First use downloads model files."});
       const {pipeline,env}=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2");
       env.allowLocalModels=false; env.useBrowserCache=true;
       return pipeline("feature-extraction",MODEL,{dtype:"q8",progress_callback:p=>{
         if(p.status==="progress"){
           const pct=p.total?Math.round(p.loaded/p.total*100):null;
-          send("progress",{message:`Downloading ${p.file||"embedding model"}${pct===null?"":` · ${pct}%`}`});
-        }else if(p.status)send("progress",{message:`Embedding model: ${p.status}`});
+          send("progress",requestId,{message:`Downloading ${p.file||"embedding model"}${pct===null?"":` · ${pct}%`}`});
+        }else if(p.status)send("progress",requestId,{message:`Embedding model: ${p.status}`});
       }});
     })();
   }
@@ -35,16 +37,29 @@ async function embed(text,pipe){const result=await pipe(text,{pooling:"mean",nor
 function cosine(a,b){let s=0;for(let i=0;i<Math.min(a.length,b.length);i++)s+=a[i]*b[i];return s;}
 self.addEventListener("message",async e=>{
   const d=e.data||{};
+  if(d.type==="cancel"){if(d.requestId===activeRequestId)activeRequestId=null;return;}
+  if(d.type!=="index"&&d.type!=="retrieve")return;
+  const requestId=d.requestId;activeRequestId=requestId;
   try{
     if(d.type==="index"){
-      const pipe=await extractor();chunks=split(d.text||"");vectors=[];
-      for(let i=0;i<chunks.length;i++){send("progress",{message:`Embedding passage ${i+1} of ${chunks.length}…`});vectors.push(await embed(chunks[i].text,pipe));}
-      send("indexed",{chunks});
-    }else if(d.type==="retrieve"){
-      if(!chunks.length){send("retrieved",{question:d.question,sources:[],maxScore:0});return;}
-      const pipe=await extractor(),q=await embed(d.question,pipe);
-      const ranked=chunks.map((c,i)=>({...c,score:cosine(q,vectors[i])})).sort((a,b)=>b.score-a.score).slice(0,5);
-      send("retrieved",{question:d.question,sources:ranked,maxScore:ranked[0]?.score||0});
+      const pipe=await extractor(requestId);if(!isActive(requestId))return;
+      const nextChunks=split(d.text||""),nextVectors=[];
+      for(let i=0;i<nextChunks.length;i++){
+        if(!isActive(requestId))return;
+        send("progress",requestId,{message:`Embedding passage ${i+1} of ${nextChunks.length}…`});
+        nextVectors.push(await embed(nextChunks[i].text,pipe));
+      }
+      if(!isActive(requestId))return;
+      chunks=nextChunks;vectors=nextVectors;send("indexed",requestId,{chunks});
+    }else{
+      if(!chunks.length){send("retrieved",requestId,{question:d.question,sources:[],maxScore:0});return;}
+      const indexedChunks=chunks.slice(),indexedVectors=vectors.slice();
+      const pipe=await extractor(requestId);if(!isActive(requestId))return;
+      const q=await embed(d.question,pipe);if(!isActive(requestId))return;
+      const ranked=indexedChunks.map((c,i)=>({...c,score:cosine(q,indexedVectors[i])})).sort((a,b)=>b.score-a.score).slice(0,5);
+      send("retrieved",requestId,{question:d.question,sources:ranked,maxScore:ranked[0]?.score||0});
     }
-  }catch(err){send("error",{message:/memory|allocation|oom/i.test(err.message||"")?"Embedding model ran out of memory. Try fewer notes or another browser.":`Librarian error: ${err.message||"unknown error"}`});}
+  }catch(err){
+    if(isActive(requestId))send("error",requestId,{message:/memory|allocation|oom/i.test(err.message||"")?"Embedding model ran out of memory. Try fewer notes or another browser.":`Librarian error: ${err.message||"unknown error"}`});
+  }
 });
