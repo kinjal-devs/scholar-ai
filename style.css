@@ -35,3 +35,38 @@ body{background:radial-gradient(ellipse at 50% -25%,rgba(224,90,136,.055),transp
 .button:focus-visible,.mode:focus-visible,textarea:focus-visible,select:focus-visible,.source-ref:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media(max-width:850px){.topbar{flex-wrap:wrap}.top-modes{order:3;width:100%;justify-content:center;margin:0}.status-area{margin-left:auto}.notes-drawer{order:2}.study-stage{order:1}}
 @media(max-width:520px){.topbar{align-items:center}.top-modes{order:3}.status-area{max-width:100%}.status-pill.subtle{display:inline-flex}.stage-heading h1{font-size:29px}.empty-state{margin:52px auto}.answer-card{min-height:340px}.question-form{flex-direction:row;align-items:center}.ask{width:auto;padding:10px 12px}.question-dock{position:sticky;bottom:0;padding-top:7px;background:linear-gradient(transparent,var(--bg) 18%);z-index:3}}
+
+
+/* Drawer, question dock, review bank and session feedback */
+.workspace.notes-collapsed{grid-template-columns:0 minmax(0,1fr);gap:0}
+.workspace.notes-collapsed .notes-drawer{width:0;min-width:0;max-width:0;padding:0;border:0;opacity:0;visibility:hidden;pointer-events:none}
+.workspace.notes-collapsed .notes-drawer>*{visibility:hidden}
+.workspace.notes-collapsed .desktop-notes-restore{display:inline-flex}
+.desktop-notes-restore{display:none}
+.question-dock{width:min(920px,calc(100% - 56px));margin:0 auto 18px}
+.question-form{display:flex;align-items:flex-end;gap:10px;padding:9px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.question-form textarea{flex:1;min-width:0;min-height:42px;max-height:130px;padding:11px;border:0;outline:0;background:transparent;color:var(--text);resize:vertical;font-size:13px}
+.mistake-bank{margin-top:12px;overflow:hidden}
+.mistake-content{padding:0 16px 14px}
+.mistake-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line);color:#d6d7df;font-size:11px}
+.mistake-row p{min-width:0;margin:0;line-height:1.5;overflow-wrap:anywhere}
+.mistake-row .button{flex:none}
+.session-receipt{margin-top:12px;padding:13px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:11px;line-height:1.6}
+.session-receipt p{margin:5px 0 0;color:#d6d7df}
+.session-receipt .eyebrow{font-size:9px}
+.toast{position:fixed;left:50%;bottom:25px;z-index:10;max-width:calc(100% - 32px);padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--raised);color:var(--text);font-size:12px;opacity:0;transform:translate(-50%,15px);pointer-events:none;transition:opacity .2s,transform .2s}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.sources-list[hidden],.mistake-content[hidden],.session-receipt[hidden]{display:none!important}
+@media(max-width:850px){
+  .workspace.notes-collapsed{grid-template-columns:minmax(0,1fr);gap:24px}
+  .workspace.notes-collapsed .notes-drawer{width:auto;min-width:0;max-width:none;padding:initial;border:1px solid var(--line);opacity:1;visibility:visible;pointer-events:auto}
+  .workspace.notes-collapsed .notes-drawer>*{visibility:visible}
+  .notes-drawer.open .drawer-content{display:block}
+  .notes-drawer:not(.open) .drawer-content{display:none}
+  .desktop-notes-restore{display:none!important}
+  .question-dock{width:calc(100% - 32px)}
+}
+@media(max-width:520px){
+  .question-dock{width:calc(100% - 24px)}
+  .question-form{gap:7px}
+}
