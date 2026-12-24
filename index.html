@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f1117">
+  <meta name="description" content="Scholar — a private, browser-based study hub grounded in your notes.">
+  <title>Scholar — Study Hub</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="./"><span class="brand-mark">S</span>Scholar</a>
+      <div class="status-area">
+        <span id="computeBadge" class="status-pill">Checking compute…</span>
+        <span id="cacheSize" class="status-pill subtle">Cache: checking…</span>
+        <button id="clearCacheBtn" class="button quiet small" type="button">Clear Cache</button>
+      </div>
+    </header>
+    <main class="workspace">
+      <aside id="notesDrawer" class="drawer notes-drawer">
+        <div class="drawer-heading"><div><p class="eyebrow">YOUR MATERIAL</p><h2>Notes</h2></div><button class="icon-button" data-toggle="notesDrawer" aria-label="Collapse notes" aria-expanded="true">−</button></div>
+        <div class="drawer-content">
+          <label class="sr-only" for="notesInput">Study notes</label>
+          <textarea id="notesInput" placeholder="Paste lecture notes, textbook extracts, or your own study material…"></textarea>
+          <div class="notes-meta"><span id="chunkCount">0 chunks</span><span id="notesCount">0 characters</span></div>
+          <button id="indexBtn" class="button primary full" type="button">Index Notes</button>
+          <p id="indexStatus" class="helper" aria-live="polite">Your notes stay in this tab. Indexing downloads an embedding model on first use.</p>
+        </div>
+      </aside>
+      <section class="study-stage">
+        <div class="stage-heading"><div><p class="eyebrow">YOUR PERSONAL STUDY SPACE</p><h1>What are we learning today?</h1><p class="subtitle">Ask questions grounded in the notes you have indexed.</p></div><button class="button quiet mobile-notes" data-toggle="notesDrawer" type="button">Notes</button></div>
+        <div class="mode-row" role="group" aria-label="Answer mode">
+          <button class="mode active" data-mode="explain" aria-pressed="true">Explain</button>
+          <button class="mode" data-mode="slides" aria-pressed="false">Slides</button>
+          <button class="mode" data-mode="quiz" aria-pressed="false">Quiz</button>
+          <label class="tier-control">Tutor<select id="modelTier"><option value="lite">Lite · 1B</option><option value="balanced" selected>Balanced · 3B</option><option value="power">Power · 8B</option></select></label>
+        </div>
+        <article class="answer-card">
+          <div class="answer-top"><div class="answer-label"><span class="pulse"></span><span id="answerState">READY WHEN YOU ARE</span></div><button id="stopBtn" class="button danger small" type="button" hidden>Stop</button></div>
+          <div id="answerOutput" class="answer-output" aria-live="polite"><div class="empty-state"><div class="empty-icon">✳</div><h2>Your notes, made clearer.</h2><p>Index your notes, ask a question, and Scholar will answer using the passages it finds relevant.</p></div></div>
+        </article>
+        <section id="sourcesDrawer" class="drawer sources-drawer">
+          <button class="sources-toggle" data-toggle="sourcesDrawer" aria-expanded="false" type="button"><span>▤ Sources Used <span id="sourceCount" class="count">0</span></span><span>⌄</span></button>
+          <div id="sourcesList" class="sources-list" hidden><p class="helper">Relevant passages will appear here after you ask a question.</p></div>
+        </section>
+      </section>
+    </main>
+    <footer class="question-dock"><form id="questionForm" class="question-form"><label class="sr-only" for="questionInput">Ask about your notes</label><textarea id="questionInput" rows="1" placeholder="Ask anything about your indexed notes…" required></textarea><button id="askBtn" class="button primary ask" type="submit">Ask Scholar ↗</button></form><p class="privacy-note">Private by design · Runs in your browser · Answers are limited to your indexed notes</p></footer>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
