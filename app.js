@@ -216,7 +216,7 @@ async function cacheSize(){
   $("cacheSize").textContent=`Cache: ${mb.toFixed(0)} MB`;
 }
 $("clearCacheBtn").addEventListener("click",async()=>{
-  if(!confirm("Clear downloaded Scholar model files stored by this site? Your pasted notes are not saved by Scholar."))return;
+  if(!confirm("Clear downloaded Scholar model files? Your saved notes and Mistake Bank will be kept."))return;
   try{
     if("caches" in window){for(const key of await caches.keys())if(!key.startsWith("scholar-shell-"))await caches.delete(key);}
     if(indexedDB.databases){const dbs=await indexedDB.databases();await Promise.all(dbs.filter(d=>/transformers|webllm|mlc/i.test(d.name||"")).map(d=>new Promise(resolve=>{const req=indexedDB.deleteDatabase(d.name);req.onsuccess=req.onerror=req.onblocked=resolve;})));}
