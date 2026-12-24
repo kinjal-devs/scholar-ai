@@ -26,8 +26,22 @@ document.querySelectorAll("[data-mode]").forEach(btn=>btn.addEventListener("clic
 }));
 document.querySelectorAll("[data-toggle]").forEach(btn=>btn.addEventListener("click",()=>{
   const target=$(btn.dataset.toggle);
-  if(target.id==="notesDrawer"){target.classList.toggle("collapsed");target.classList.toggle("open");}
-  else{const list=$("sourcesList"),open=list.hidden;list.hidden=!open;btn.setAttribute("aria-expanded",String(open));}
+  if(target.id==="notesDrawer"){
+    const mobile=window.matchMedia("(max-width:850px)").matches;
+    if(mobile){
+      const open=!target.classList.contains("open");
+      target.classList.toggle("open",open);
+      btn.setAttribute("aria-expanded",String(open));
+    }else{
+      const open=target.classList.contains("collapsed");
+      target.classList.toggle("collapsed",!open);
+      btn.setAttribute("aria-expanded",String(open));
+    }
+  }else{
+    const list=$("sourcesList"),open=list.hidden;
+    list.hidden=!open;
+    btn.setAttribute("aria-expanded",String(open));
+  }
 }));
 $("sampleNoteBtn").addEventListener("click",()=>{notes.value="Photosynthesis is the process by which green plants use light energy to convert carbon dioxide and water into glucose and oxygen. Chlorophyll in chloroplasts absorbs light. The process has two broad stages: light-dependent reactions and the Calvin cycle. The overall process stores energy in chemical form. Plants use glucose for respiration, growth, and storage.";
   updateMeta();indexStatus.textContent="Sample note added. Select Index Notes when you are ready.";notes.focus();});
