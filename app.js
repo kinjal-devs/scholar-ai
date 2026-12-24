@@ -30,7 +30,46 @@ function renderMarkdown(text){
   return safe;
 }
 function updateMeta(){const count=notes.value.length;$("notesCount").textContent=`${count} characters`;}
-notes.addEventListener("input",updateMeta);updateMeta();
+const NOTES_DB_NAME="scholar-local-v1",NOTES_STORE="workspace";
+let noteSaveTimer=null;
+function openNotesDB(){
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open(NOTES_DB_NAME,1);
+    request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(NOTES_STORE))db.createObjectStore(NOTES_STORE);};
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+  });
+}
+async function persistNotes(){
+  if(!("indexedDB" in window))return;
+  const db=await openNotesDB();
+  try{
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction(NOTES_STORE,"readwrite");
+      tx.objectStore(NOTES_STORE).put(notes.value,"current-notes");
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+    });
+  }finally{db.close();}
+}
+async function restoreDraftNotes(){
+  if(!("indexedDB" in window))return;
+  let db;
+  try{
+    db=await openNotesDB();
+    const saved=await new Promise((resolve,reject)=>{
+      const tx=db.transaction(NOTES_STORE,"readonly"),request=tx.objectStore(NOTES_STORE).get("current-notes");
+      request.onsuccess=()=>resolve(request.result||"");request.onerror=()=>reject(request.error);
+    });
+    if(typeof saved==="string"&&saved){notes.value=saved;updateMeta();indexStatus.textContent="Your saved notes were restored from this device. Re-index them to continue studying.";}
+  }catch{indexStatus.textContent="Local note storage is unavailable in this browser. Keep a backup of important notes.";}
+  finally{db?.close();}
+}
+notes.addEventListener("input",()=>{
+  updateMeta();clearTimeout(noteSaveTimer);
+  noteSaveTimer=setTimeout(()=>persistNotes().catch(()=>{indexStatus.textContent="Could not save notes locally. Export or copy important material."; }),400);
+});
+updateMeta();
+restoreDraftNotes();
 document.querySelectorAll("[data-mode]").forEach(btn=>btn.addEventListener("click",()=>{
   mode=btn.dataset.mode;document.querySelectorAll("[data-mode]").forEach(b=>{const on=b===btn;b.classList.toggle("active",on);b.setAttribute("aria-pressed",String(on));});
 }));
@@ -79,13 +118,14 @@ function syncNotesDrawerForViewport(){
 window.addEventListener("resize",syncNotesDrawerForViewport);
 syncNotesDrawerForViewport();
 $("sampleNoteBtn").addEventListener("click",()=>{notes.value="Photosynthesis is the process by which green plants use light energy to convert carbon dioxide and water into glucose and oxygen. Chlorophyll in chloroplasts absorbs light. The process has two broad stages: light-dependent reactions and the Calvin cycle. The overall process stores energy in chemical form. Plants use glucose for respiration, growth, and storage.";
-  updateMeta();indexStatus.textContent="Sample note added. Select Index Notes when you are ready.";notes.focus();});
+  updateMeta();persistNotes().catch(()=>{});indexStatus.textContent="Sample note added and saved on this device. Select Index Notes when you are ready.";notes.focus();});
 $("mistakeToggle").addEventListener("click",()=>{const open=$("mistakeContent").hidden;$("mistakeContent").hidden=!open;$("mistakeToggle").setAttribute("aria-expanded",String(open));});
 $("mistakeList").addEventListener("click",e=>{const btn=e.target.closest("[data-retry]");if(!btn)return;const item=readMistakes()[Number(btn.dataset.retry)];if(!item)return;question.value=item.question;mode="quiz";document.querySelectorAll("[data-mode]").forEach(b=>{const on=b.dataset.mode==="quiz";b.classList.toggle("active",on);b.setAttribute("aria-pressed",String(on));});question.focus();toast("Ready to retry this quiz.");});
 renderMistakes();
 indexBtn.addEventListener("click",()=>{
   if(!notes.value.trim()){toast("Paste your notes before indexing.");return;}
   cancelActiveRequest();
+  persistNotes().catch(()=>{});
   const requestId=nextRequestId();activeRequestId=requestId;activeOperation="index";
   indexed=false;sources=[];renderSources();delete output.dataset.raw;
   answerState.textContent="INDEXING NOTES";output.innerHTML="<p>Indexing your notes…</p>";
@@ -178,10 +218,21 @@ async function cacheSize(){
 $("clearCacheBtn").addEventListener("click",async()=>{
   if(!confirm("Clear downloaded Scholar model files stored by this site? Your pasted notes are not saved by Scholar."))return;
   try{
-    if("caches" in window){for(const key of await caches.keys())await caches.delete(key);}
+    if("caches" in window){for(const key of await caches.keys())if(!key.startsWith("scholar-shell-"))await caches.delete(key);}
     if(indexedDB.databases){const dbs=await indexedDB.databases();await Promise.all(dbs.filter(d=>/transformers|webllm|mlc/i.test(d.name||"")).map(d=>new Promise(resolve=>{const req=indexedDB.deleteDatabase(d.name);req.onsuccess=req.onerror=req.onblocked=resolve;})));}
     await cacheSize();toast("Requested model-cache cleanup. Browser-managed storage may remain.");
   }catch{toast("The browser blocked cache cleanup. Use site storage settings.");}
 });
 $("computeBadge").textContent=navigator.gpu?"WebGPU ready":"CPU · retrieval only";
 cacheSize();
+
+function updateOfflineStatus(){
+  const status=$("offlineStatus");
+  if(status)status.textContent=navigator.onLine?"Online · model downloads available":"Offline · cached models only";
+}
+window.addEventListener("online",updateOfflineStatus);
+window.addEventListener("offline",updateOfflineStatus);
+updateOfflineStatus();
+if("serviceWorker" in navigator&&location.protocol!=="file:"){
+  navigator.serviceWorker.register("./sw.js").catch(()=>{const status=$("offlineStatus");if(status)status.textContent=navigator.onLine?"Online · offline shell not installed":"Offline · app shell unavailable";});
+}
