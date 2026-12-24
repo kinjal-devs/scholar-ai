@@ -204,11 +204,15 @@ async def create_notebook(payload: NotebookIn):
 async def delete_notebook(notebook_id: str):
     with db() as c:
         rows = c.execute("SELECT path FROM sources WHERE notebook_id=?", (notebook_id,)).fetchall()
-        c.execute("DELETE FROM notebooks WHERE id=?", (notebook_id,))
+        podcasts = c.execute("SELECT audio_path FROM podcasts WHERE notebook_id=?", (notebook_id,)).fetchall()
+        result = c.execute("DELETE FROM notebooks WHERE id=?", (notebook_id,))
     for row in rows:
         if row["path"]:
             Path(row["path"]).unlink(missing_ok=True)
-    return {"deleted": True}
+    for podcast in podcasts:
+        if podcast["audio_path"]:
+            Path(podcast["audio_path"]).unlink(missing_ok=True)
+    return {"deleted": result.rowcount > 0}
 
 @app.get("/api/notebooks/{notebook_id}/sources")
 async def list_sources(notebook_id: str):
@@ -484,6 +488,6 @@ async def get_podcast_audio(podcast_id: str):
 @app.get("/api/notebooks/{notebook_id}/podcasts")
 async def list_podcasts(notebook_id: str):
     with db() as c:
-        rows = c.execute("SELECT id,title,created_at,audio_path FROM podcasts WHERE notebook_id=? ORDER BY created_at DESC",
+        rows = c.execute("SELECT id,title,created_at,(audio_path IS NOT NULL) AS audio_ready FROM podcasts WHERE notebook_id=? ORDER BY created_at DESC",
                          (notebook_id,)).fetchall()
     return [dict(r) for r in rows]
