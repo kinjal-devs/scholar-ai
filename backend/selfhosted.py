@@ -297,7 +297,8 @@ def retrieve(notebook_id: str, query: str, limit: int = 8) -> list[dict[str, Any
     return [item[1] for item in scored[:limit]]
 
 async def generate(provider: str, model: str, system: str, prompt: str,
-                   history: list[dict[str, str]] | None = None) -> str:
+                   history: list[dict[str, str]] | None = None,
+                   api_key: str | None = None) -> str:
     safe_history = [
         {"role": item["role"], "content": item["content"][:6000]}
         for item in (history or [])[-10:]
@@ -306,7 +307,7 @@ async def generate(provider: str, model: str, system: str, prompt: str,
     timeout = httpx.Timeout(180)
     async with httpx.AsyncClient(timeout=timeout) as client:
         if provider == "anthropic":
-            key = os.getenv("ANTHROPIC_API_KEY")
+            key = api_key or os.getenv("ANTHROPIC_API_KEY")
             if not key:
                 raise HTTPException(400, "ANTHROPIC_API_KEY is not configured.")
             resp = await client.post(os.getenv("ANTHROPIC_BASE_URL", "https://api.anthropic.com") + "/v1/messages",
@@ -317,10 +318,10 @@ async def generate(provider: str, model: str, system: str, prompt: str,
             resp.raise_for_status()
             return "".join(x.get("text", "") for x in resp.json().get("content", []) if x.get("type") == "text")
         if provider == "openai":
-            base, key = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1"), os.getenv("OPENAI_API_KEY")
+            base, key = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1"), api_key or os.getenv("OPENAI_API_KEY")
             default_model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
         elif provider == "openai-compatible":
-            base, key = os.getenv("OPENAI_COMPATIBLE_BASE_URL", ""), os.getenv("OPENAI_COMPATIBLE_API_KEY", "")
+            base, key = os.getenv("OPENAI_COMPATIBLE_BASE_URL", ""), api_key or os.getenv("OPENAI_COMPATIBLE_API_KEY", "")
             default_model = os.getenv("OPENAI_COMPATIBLE_MODEL", "")
         else:
             base, key = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"), ""
@@ -341,6 +342,7 @@ class ChatIn(BaseModel):
     provider: str | None = None
     model: str | None = None
     history: list[dict[str, str]] = Field(default_factory=list, max_length=12)
+    api_key: str | None = None
 
 @app.post("/api/notebooks/{notebook_id}/chat")
 async def chat(notebook_id: str, payload: ChatIn):
@@ -360,7 +362,7 @@ async def chat(notebook_id: str, payload: ChatIn):
     try:
         answer = await generate(payload.provider or os.getenv("SCHOLAR_PROVIDER", "ollama"),
                                 payload.model or os.getenv("SCHOLAR_MODEL", ""), system,
-                                f"NOTEBOOK SOURCES:\n{context}\n\nQUESTION:\n{payload.question}", payload.history)
+                                f"NOTEBOOK SOURCES:\n{context}\n\nQUESTION:\n{payload.question}", payload.history, payload.api_key)
     except httpx.HTTPError as exc:
         raise HTTPException(502, f"Model provider request failed: {exc}") from exc
     citations = [{"source_id": x["source_id"], "name": x["name"], "page": x["page"], "timestamp": x["timestamp"]}
@@ -378,6 +380,7 @@ class PodcastIn(BaseModel):
     model: str | None = None
     voice_a: str = Field(default="af_heart", max_length=80)
     voice_b: str = Field(default="am_adam", max_length=80)
+    api_key: str | None = None
 
 @app.post("/api/notebooks/{notebook_id}/podcasts")
 async def create_podcast(notebook_id: str, payload: PodcastIn):
@@ -401,7 +404,7 @@ async def create_podcast(notebook_id: str, payload: PodcastIn):
               f"Sources:\n{context}")
     try:
         raw = await generate(payload.provider or os.getenv("SCHOLAR_PROVIDER", "ollama"),
-                             payload.model or os.getenv("SCHOLAR_MODEL", ""), system, prompt)
+                             payload.model or os.getenv("SCHOLAR_MODEL", ""), system, prompt, api_key=payload.api_key)
         match = re.search(r"\{.*\}", raw, re.S)
         if not match:
             raise ValueError("The model did not return the expected podcast script JSON.")
