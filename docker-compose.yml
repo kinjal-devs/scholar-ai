@@ -3,7 +3,7 @@ services:
     build: .
     container_name: scholar-private
     ports:
-      - "${SCHOLAR_PORT:-8001}:8001"
+      - "127.0.0.1:${SCHOLAR_PORT:-8001}:8001"
     env_file:
       - .env
     environment:
@@ -11,10 +11,6 @@ services:
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
     volumes:
       - scholar_data:/data
-    depends_on:
-      ollama:
-        condition: service_healthy
-        required: false
     restart: unless-stopped
 
   ollama:
@@ -24,7 +20,7 @@ services:
     volumes:
       - ollama_models:/root/.ollama
     ports:
-      - "11434:11434"
+      - "127.0.0.1:11434:11434"
     healthcheck:
       test: ["CMD", "ollama", "list"]
       interval: 15s
