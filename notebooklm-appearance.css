@@ -1,0 +1,121 @@
+/* Scholar's agreed NotebookLM-inspired workspace: Sources | Chat | Studio. */
+@media (min-width: 851px) {
+  .app-shell { grid-template-columns: 214px minmax(0, 1fr); }
+  .sidebar { padding: 27px 15px 18px; background: #15191a; }
+  .brand { margin-bottom: 52px; }
+  .sidebar-section { gap: 6px; }
+  .side-link { min-height: 42px; border-radius: 9px; font-size: 11px; }
+  .topbar { height: 62px; padding-inline: clamp(24px, 3vw, 48px); }
+  .workspace {
+    display: block;
+    width: 100%;
+    max-width: 1760px;
+    padding: 25px clamp(20px, 2.5vw, 42px) 20px;
+  }
+  .canvas-heading { margin: 2px 0 20px; }
+  .canvas-heading h1 { font-size: clamp(30px, 3vw, 42px); }
+  .canvas-heading .subtitle { max-width: 60ch; }
+  .workspace-canvas {
+    display: grid !important;
+    grid-template-columns: minmax(230px, 260px) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+    min-height: 690px;
+    padding: 49px 17px 18px;
+    border-radius: 15px;
+    background-color: #15191a;
+    background-size: 22px 22px;
+  }
+  .canvas-grid-label { top: 17px; left: 19px; right: 19px; }
+  .notes-drawer.workspace-card {
+    grid-column: 1;
+    grid-row: 1;
+    position: sticky !important;
+    top: 82px !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 15px;
+    border-color: rgba(213,224,213,.13);
+    background: linear-gradient(155deg, #202726, #191f1e);
+  }
+  .notes-drawer .drawer-heading h2 { font-size: 20px; }
+  .notes-drawer #notesInput { min-height: 300px; height: 300px; }
+  .study-stage {
+    grid-column: 2;
+    grid-row: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 224px;
+    align-items: start;
+    gap: 12px;
+    margin: 0 !important;
+    width: 100%;
+    min-width: 0;
+  }
+  .study-stage .stage-heading,
+  .study-stage .workspace-toolbar {
+    grid-column: 1 / -1;
+  }
+  .study-stage .stage-heading { margin: 0 0 8px; }
+  .study-stage .stage-heading h2 { font-size: clamp(27px, 2.4vw, 35px); }
+  .study-stage .workspace-toolbar { margin: 0 0 1px; }
+  .study-stage .board-layout { display: contents; }
+  .study-stage .answer-card {
+    grid-column: 1;
+    grid-row: 3;
+    min-height: 550px;
+    border-radius: 14px;
+  }
+  .study-stage .answer-output { min-height: 495px; padding: 25px; font-size: 13px; }
+  .study-stage .board-aside {
+    grid-column: 2;
+    grid-row: 3;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 11px;
+    min-width: 0;
+  }
+  .studio-tools { padding: 15px !important; }
+  .studio-tools h3 { font-size: 22px; }
+  .studio-action { min-height: 48px; padding: 10px; }
+  .studio-action strong { font-size: 10px; }
+  .studio-action small { font-size: 9px; }
+  .source-panel { padding: 14px !important; }
+  .study-stage .sources-drawer,
+  .study-stage .mistake-bank,
+  .study-stage .session-receipt {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+  .study-stage .sources-drawer { grid-row: 4; }
+  .study-stage .mistake-bank { grid-row: 5; }
+  .study-stage .session-receipt { grid-row: 6; }
+  .question-dock { width: min(920px, calc(100% - 64px)); }
+  .workspace.notes-collapsed .workspace-canvas { grid-template-columns: 64px minmax(0,1fr); }
+  .workspace.notes-collapsed .study-stage { margin: 0 !important; }
+}
+@media (min-width: 851px) and (max-width: 1180px) {
+  .workspace-canvas { grid-template-columns: 220px minmax(0,1fr); gap: 13px; }
+  .study-stage { grid-template-columns: minmax(0,1fr) 190px; }
+  .study-stage .answer-output { padding: 20px 17px; }
+  .studio-tools { padding: 12px !important; }
+}
+@media (max-width: 850px) {
+  .workspace-canvas { display: flex !important; flex-direction: column; }
+  .study-stage { display: flex; flex-direction: column; width: 100%; }
+  .study-stage .board-layout { display: grid; grid-template-columns: minmax(0,1fr); }
+  .study-stage .board-aside { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .study-stage .answer-card { order: 0; }
+  .study-stage .sources-drawer,
+  .study-stage .mistake-bank,
+  .study-stage .session-receipt { width: 100%; }
+  .studio-tools { scroll-margin-top: 76px; }
+}
+@media (max-width: 600px) {
+  .study-stage .board-aside { grid-template-columns: minmax(0,1fr); }
+  .study-stage .stage-heading h2 { font-size: 29px; }
+  .workspace-canvas { gap: 13px; }
+  .notes-drawer.workspace-card { scroll-margin-top: 68px; }
+  .study-stage { scroll-margin-top: 68px; }
+}
