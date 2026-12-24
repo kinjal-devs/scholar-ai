@@ -1,0 +1,372 @@
+"""Self-hosted Scholar API: notebooks, source ingestion, grounded chat and podcast scripts."""
+from __future__ import annotations
+
+import json
+import mimetypes
+import os
+import re
+import shutil
+import sqlite3
+import subprocess
+import tempfile
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import httpx
+import trafilatura
+from docx import Document
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+from pypdf import PdfReader
+
+DATA_DIR = Path(os.getenv("SCHOLAR_DATA_DIR", "./data")).resolve()
+UPLOAD_DIR = DATA_DIR / "uploads"
+DB_PATH = DATA_DIR / "scholar.sqlite3"
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+app = FastAPI(title="Scholar Private API", version="0.2.0")
+origins = [x.strip() for x in os.getenv("SCHOLAR_CORS_ORIGINS", "*").split(",") if x.strip()]
+app.add_middleware(
+    CORSMiddleware, allow_origins=origins, allow_credentials=False,
+    allow_methods=["GET", "POST", "DELETE"], allow_headers=["*"],
+)
+
+def db() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys=ON")
+    return conn
+
+def init_db() -> None:
+    with db() as c:
+        c.executescript("""
+        CREATE TABLE IF NOT EXISTS notebooks(
+          id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS sources(
+          id TEXT PRIMARY KEY, notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+          name TEXT NOT NULL, kind TEXT NOT NULL, path TEXT, url TEXT, status TEXT NOT NULL,
+          created_at TEXT NOT NULL, error TEXT
+        );
+        CREATE TABLE IF NOT EXISTS chunks(
+          id INTEGER PRIMARY KEY AUTOINCREMENT, source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+          notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+          ordinal INTEGER NOT NULL, page INTEGER, timestamp REAL, content TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS chunks_notebook_idx ON chunks(notebook_id);
+        CREATE TABLE IF NOT EXISTS podcasts(
+          id TEXT PRIMARY KEY, notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+          title TEXT NOT NULL, script TEXT NOT NULL, audio_path TEXT, created_at TEXT NOT NULL
+        );
+        """)
+init_db()
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+def chunks(text: str, size: int = 1100, overlap: int = 160) -> list[str]:
+    text = re.sub(r"\s+", " ", text).strip()
+    out, start = [], 0
+    while start < len(text):
+        end = min(start + size, len(text))
+        if end < len(text):
+            boundary = text.rfind(" ", start + int(size * .65), end)
+            if boundary > start:
+                end = boundary
+        part = text[start:end].strip()
+        if part:
+            out.append(part)
+        if end >= len(text):
+            break
+        start = max(start + 1, end - overlap)
+    return out
+
+def insert_source(notebook_id: str, name: str, kind: str, text: str,
+                  path: str | None = None, url: str | None = None,
+                  pages: list[tuple[int | None, float | None, str]] | None = None) -> dict[str, Any]:
+    source_id = str(uuid.uuid4())
+    with db() as c:
+        c.execute("INSERT INTO sources VALUES(?,?,?,?,?,?,?,?,NULL)",
+                  (source_id, notebook_id, name, kind, path, url, "ready", now()))
+        rows = pages or [(None, None, text)]
+        ordinal = 0
+        for page, timestamp, body in rows:
+            for part in chunks(body):
+                ordinal += 1
+                c.execute("INSERT INTO chunks(source_id,notebook_id,ordinal,page,timestamp,content) VALUES(?,?,?,?,?,?)",
+                          (source_id, notebook_id, ordinal, page, timestamp, part))
+    return {"id": source_id, "name": name, "kind": kind, "chunks": ordinal, "status": "ready"}
+
+def extract_file(path: Path, filename: str) -> tuple[str, str, list[tuple[int | None, float | None, str]]]:
+    ext = Path(filename).suffix.lower()
+    if ext == ".pdf":
+        reader = PdfReader(str(path))
+        pages = [(i + 1, None, p.extract_text() or "") for i, p in enumerate(reader.pages)]
+        return "\n".join(x[2] for x in pages), "pdf", pages
+    if ext == ".docx":
+        doc = Document(str(path))
+        return "\n".join(p.text for p in doc.paragraphs), "document", []
+    if ext in {".txt", ".md", ".csv", ".html", ".htm"}:
+        raw = path.read_text(encoding="utf-8", errors="replace")
+        if ext in {".html", ".htm"}:
+            raw = trafilatura.extract(raw) or raw
+        return raw, "text", []
+    if ext in {".mp3", ".wav", ".m4a", ".mp4", ".mov", ".mkv", ".webm", ".aac", ".flac"}:
+        return transcribe_media(path), "video" if ext in {".mp4", ".mov", ".mkv", ".webm"} else "audio", []
+    raise ValueError(f"Unsupported file type: {ext or 'unknown'}")
+
+def transcribe_media(path: Path) -> str:
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError as exc:
+        raise ValueError("Audio/video transcription is unavailable. Install faster-whisper and FFmpeg.") from exc
+    model_name = os.getenv("WHISPER_MODEL", "small")
+    model = WhisperModel(model_name, device=os.getenv("WHISPER_DEVICE", "cpu"),
+                         compute_type=os.getenv("WHISPER_COMPUTE_TYPE", "int8"))
+    segments, _ = model.transcribe(str(path), vad_filter=True)
+    return "\n".join(f"[{s.start:.1f}s] {s.text.strip()}" for s in segments)
+
+@app.get("/health")
+async def health():
+    return {"status": "ok", "service": "scholar-private-api", "storage": "local"}
+
+@app.get("/api/config")
+async def config():
+    return {
+        "provider": os.getenv("SCHOLAR_PROVIDER", "ollama"),
+        "model": os.getenv("SCHOLAR_MODEL", "llama3.2"),
+        "providers": {
+            "ollama": {"configured": bool(os.getenv("OLLAMA_BASE_URL", "http://ollama:11434"))},
+            "openai": {"configured": bool(os.getenv("OPENAI_API_KEY"))},
+            "anthropic": {"configured": bool(os.getenv("ANTHROPIC_API_KEY"))},
+            "openai-compatible": {"configured": bool(os.getenv("OPENAI_COMPATIBLE_BASE_URL"))},
+        },
+        "tts": {"configured": bool(os.getenv("TTS_BASE_URL"))},
+    }
+
+class NotebookIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+
+@app.get("/api/notebooks")
+async def list_notebooks():
+    with db() as c:
+        rows = c.execute("""SELECT n.*, COUNT(s.id) AS source_count
+                            FROM notebooks n LEFT JOIN sources s ON s.notebook_id=n.id
+                            GROUP BY n.id ORDER BY n.created_at DESC""").fetchall()
+    return [dict(r) for r in rows]
+
+@app.post("/api/notebooks")
+async def create_notebook(payload: NotebookIn):
+    nid = str(uuid.uuid4())
+    with db() as c:
+        c.execute("INSERT INTO notebooks VALUES(?,?,?)", (nid, payload.name.strip(), now()))
+    return {"id": nid, "name": payload.name.strip()}
+
+@app.delete("/api/notebooks/{notebook_id}")
+async def delete_notebook(notebook_id: str):
+    with db() as c:
+        rows = c.execute("SELECT path FROM sources WHERE notebook_id=?", (notebook_id,)).fetchall()
+        c.execute("DELETE FROM notebooks WHERE id=?", (notebook_id,))
+    for row in rows:
+        if row["path"]:
+            Path(row["path"]).unlink(missing_ok=True)
+    return {"deleted": True}
+
+@app.get("/api/notebooks/{notebook_id}/sources")
+async def list_sources(notebook_id: str):
+    with db() as c:
+        rows = c.execute("SELECT id,name,kind,status,created_at,error FROM sources WHERE notebook_id=? ORDER BY created_at DESC",
+                         (notebook_id,)).fetchall()
+    return [dict(r) for r in rows]
+
+@app.post("/api/notebooks/{notebook_id}/sources/upload")
+async def upload_source(notebook_id: str, file: UploadFile = File(...)):
+    with db() as c:
+        if not c.execute("SELECT 1 FROM notebooks WHERE id=?", (notebook_id,)).fetchone():
+            raise HTTPException(404, "Notebook not found")
+    safe_name = Path(file.filename or "upload").name
+    target = UPLOAD_DIR / f"{uuid.uuid4().hex}_{safe_name}"
+    size = 0
+    try:
+        with target.open("wb") as out:
+            while block := await file.read(1024 * 1024):
+                size += len(block)
+                if size > 500 * 1024 * 1024:
+                    raise HTTPException(413, "File exceeds 500 MB limit")
+                out.write(block)
+        text, kind, page_rows = extract_file(target, safe_name)
+        if not text.strip():
+            raise ValueError("No readable text was extracted from this file.")
+        return insert_source(notebook_id, safe_name, kind, text, str(target), pages=page_rows)
+    except HTTPException:
+        target.unlink(missing_ok=True)
+        raise
+    except Exception as exc:
+        target.unlink(missing_ok=True)
+        raise HTTPException(422, str(exc)) from exc
+
+class WebSourceIn(BaseModel):
+    url: str = Field(min_length=8, max_length=2048)
+
+@app.post("/api/notebooks/{notebook_id}/sources/web")
+async def add_web_source(notebook_id: str, payload: WebSourceIn):
+    with db() as c:
+        if not c.execute("SELECT 1 FROM notebooks WHERE id=?", (notebook_id,)).fetchone():
+            raise HTTPException(404, "Notebook not found")
+    if not payload.url.startswith(("https://", "http://")):
+        raise HTTPException(422, "Only HTTP(S) URLs are supported")
+    try:
+        async with httpx.AsyncClient(timeout=25, follow_redirects=True) as client:
+            response = await client.get(payload.url, headers={"User-Agent": "ScholarResearchBot/1.0"})
+            response.raise_for_status()
+        text = trafilatura.extract(response.text, url=str(response.url), include_comments=False)
+        if not text:
+            raise ValueError("Could not extract readable article text from this page.")
+        return insert_source(notebook_id, str(response.url), "web", text, url=str(response.url))
+    except Exception as exc:
+        raise HTTPException(422, f"Web import failed: {exc}") from exc
+
+@app.delete("/api/sources/{source_id}")
+async def delete_source(source_id: str):
+    with db() as c:
+        row = c.execute("SELECT path FROM sources WHERE id=?", (source_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "Source not found")
+        c.execute("DELETE FROM sources WHERE id=?", (source_id,))
+    if row["path"]:
+        Path(row["path"]).unlink(missing_ok=True)
+    return {"deleted": True}
+
+def retrieve(notebook_id: str, query: str, limit: int = 8) -> list[dict[str, Any]]:
+    terms = {t.lower() for t in re.findall(r"[\w-]{3,}", query)}
+    with db() as c:
+        rows = c.execute("""SELECT ch.id,ch.content,ch.page,ch.timestamp,s.name,s.id AS source_id
+                            FROM chunks ch JOIN sources s ON s.id=ch.source_id
+                            WHERE ch.notebook_id=?""", (notebook_id,)).fetchall()
+    scored = []
+    for row in rows:
+        words = re.findall(r"[\w-]{3,}", row["content"].lower())
+        score = sum(words.count(t) for t in terms)
+        if score:
+            scored.append((score, dict(row)))
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return [x[1] for x in scored[:limit]]
+
+async def generate(provider: str, model: str, system: str, prompt: str) -> str:
+    timeout = httpx.Timeout(180)
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        if provider == "anthropic":
+            key = os.getenv("ANTHROPIC_API_KEY")
+            if not key:
+                raise HTTPException(400, "ANTHROPIC_API_KEY is not configured.")
+            resp = await client.post(os.getenv("ANTHROPIC_BASE_URL", "https://api.anthropic.com") + "/v1/messages",
+                headers={"x-api-key": key, "anthropic-version": "2023-06-01"},
+                json={"model": model or os.getenv("ANTHROPIC_MODEL", "claude-3-5-haiku-latest"),
+                      "max_tokens": 1800, "system": system,
+                      "messages": [{"role": "user", "content": prompt}]})
+            resp.raise_for_status()
+            return "".join(x.get("text", "") for x in resp.json().get("content", []) if x.get("type") == "text")
+        if provider == "openai":
+            base, key = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1"), os.getenv("OPENAI_API_KEY")
+        elif provider == "openai-compatible":
+            base, key = os.getenv("OPENAI_COMPATIBLE_BASE_URL", ""), os.getenv("OPENAI_COMPATIBLE_API_KEY", "")
+        else:
+            base, key = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"), ""
+            if not base.endswith("/v1"):
+                base += "/v1"
+        if provider in {"openai", "openai-compatible"} and not key:
+            raise HTTPException(400, f"{provider} API key is not configured.")
+        headers = {"Authorization": f"Bearer {key}"} if key else {}
+        resp = await client.post(base.rstrip("/") + "/chat/completions", headers=headers,
+            json={"model": model or os.getenv("SCHOLAR_MODEL", "llama3.2"),
+                  "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]})
+        resp.raise_for_status()
+        return resp.json()["choices"][0]["message"]["content"]
+
+class ChatIn(BaseModel):
+    question: str = Field(min_length=1, max_length=12000)
+    provider: str | None = None
+    model: str | None = None
+
+@app.post("/api/notebooks/{notebook_id}/chat")
+async def chat(notebook_id: str, payload: ChatIn):
+    with db() as c:
+        if not c.execute("SELECT 1 FROM notebooks WHERE id=?", (notebook_id,)).fetchone():
+            raise HTTPException(404, "Notebook not found")
+    found = retrieve(notebook_id, payload.question)
+    if not found:
+        raise HTTPException(422, "No matching indexed source content found in this notebook yet. Add sources first.")
+    context = "\n\n".join(
+        f"[{x['source_id']} | {x['name']} | page={x['page']} | time={x['timestamp']}]\n{x['content']}"
+        for x in found)
+    system = ("You are Scholar, a careful research assistant. Answer using only the supplied notebook context. "
+              "If the sources do not contain the answer, say so. Cite claims with [source-id] and include page or timestamp "
+              "when available. Distinguish direct evidence from inference.")
+    try:
+        answer = await generate(payload.provider or os.getenv("SCHOLAR_PROVIDER", "ollama"),
+                                payload.model or os.getenv("SCHOLAR_MODEL", ""), system,
+                                f"NOTEBOOK SOURCES:\n{context}\n\nQUESTION:\n{payload.question}")
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, f"Model provider request failed: {exc}") from exc
+    citations = [{"source_id": x["source_id"], "name": x["name"], "page": x["page"], "timestamp": x["timestamp"]}
+                 for x in found]
+    return {"answer": answer, "citations": citations, "provider": payload.provider or os.getenv("SCHOLAR_PROVIDER", "ollama"),
+            "model": payload.model or os.getenv("SCHOLAR_MODEL", "")}
+
+class PodcastIn(BaseModel):
+    title: str = Field(default="Research conversation", max_length=160)
+    duration_minutes: int = Field(default=8, ge=3, le=30)
+    host_a: str = Field(default="Alex", max_length=40)
+    host_b: str = Field(default="Sam", max_length=40)
+    style: str = Field(default="curious, friendly, thoughtful", max_length=300)
+    provider: str | None = None
+    model: str | None = None
+
+@app.post("/api/notebooks/{notebook_id}/podcasts")
+async def create_podcast(notebook_id: str, payload: PodcastIn):
+    with db() as c:
+        if not c.execute("SELECT 1 FROM notebooks WHERE id=?", (notebook_id,)).fetchone():
+            raise HTTPException(404, "Notebook not found")
+        rows = c.execute("SELECT name,content,page,timestamp FROM chunks WHERE notebook_id=? ORDER BY id",
+                         (notebook_id,)).fetchall()
+    if not rows:
+        raise HTTPException(422, "Add sources before generating a podcast.")
+    # Cap context while preserving excerpts from across the notebook.
+    excerpts = rows[:60]
+    context = "\n".join(f"[{r['name']} p.{r['page'] or '-'}] {r['content']}" for r in excerpts)
+    system = ("Create an accurate, engaging two-person research podcast. Use only the provided source material. "
+              "Do not invent facts. Return valid JSON: {episodes:[{speaker:'A'|'B',text:'spoken line'}]}. "
+              "Alternate speakers naturally, explain jargon, include a short intro and takeaway.")
+    prompt = (f"Title: {payload.title}\nTarget length: about {payload.duration_minutes} minutes. "
+              f"Speakers: A={payload.host_a}, B={payload.host_b}. Style: {payload.style}.\n"
+              f"Sources:\n{context}")
+    try:
+        raw = await generate(payload.provider or os.getenv("SCHOLAR_PROVIDER", "ollama"),
+                             payload.model or os.getenv("SCHOLAR_MODEL", ""), system, prompt)
+        match = re.search(r"\{.*\}", raw, re.S)
+        if not match:
+            raise ValueError("The model did not return the expected podcast script JSON.")
+        script = json.loads(match.group())
+        episodes = script.get("episodes", [])
+        if not episodes or any(x.get("speaker") not in {"A", "B"} or not x.get("text") for x in episodes):
+            raise ValueError("Podcast script was empty or had invalid speaker turns.")
+    except (ValueError, json.JSONDecodeError) as exc:
+        raise HTTPException(502, f"Podcast script generation failed: {exc}") from exc
+    pid = str(uuid.uuid4())
+    with db() as c:
+        c.execute("INSERT INTO podcasts VALUES(?,?,?,?,?,?)",
+                  (pid, notebook_id, payload.title, json.dumps(script, ensure_ascii=False), None, now()))
+    return {"id": pid, "title": payload.title, "speakers": {"A": payload.host_a, "B": payload.host_b},
+            "episodes": episodes, "audio_ready": False,
+            "audio_note": "Podcast script generated. Configure a local TTS endpoint to render multi-voice audio."}
+
+@app.get("/api/notebooks/{notebook_id}/podcasts")
+async def list_podcasts(notebook_id: str):
+    with db() as c:
+        rows = c.execute("SELECT id,title,created_at,audio_path FROM podcasts WHERE notebook_id=? ORDER BY created_at DESC",
+                         (notebook_id,)).fetchall()
+    return [dict(r) for r in rows]
