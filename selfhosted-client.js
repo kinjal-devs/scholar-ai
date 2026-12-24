@@ -4,6 +4,7 @@ const mapKey = "scholar-server-notebook-map-v1";
 let serverMap = {};
 try { serverMap = JSON.parse(localStorage.getItem(mapKey) || "{}"); } catch {}
 let activeServerNotebook = null;
+const chatHistoryByNotebook = new Map();
 
 async function api(path, options = {}) {
   const response = await fetch(API + path, options);
@@ -145,11 +146,15 @@ async function askServer(event) {
   const button = $("askBtn"); button.disabled = true;
   $("answerState").textContent = "SEARCHING YOUR NOTEBOOK";
   try {
-    const notebook = await ensureNotebook(window.scholarCurrentNotebookId || "notebook-default");
+    const localId = window.scholarCurrentNotebookId || "notebook-default";
+    const notebook = await ensureNotebook(localId);
+    const history = chatHistoryByNotebook.get(localId) || [];
     const result = await api(`/api/notebooks/${notebook}/chat`, {
       method:"POST", headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({question, provider:$("scholarProvider").value, model:$("scholarModel").value.trim()})
+      body:JSON.stringify({question, provider:$("scholarProvider").value, model:$("scholarModel").value.trim(), history})
     });
+    history.push({role:"user", content:question}, {role:"assistant", content:result.answer});
+    chatHistoryByNotebook.set(localId, history.slice(-12));
     renderAnswer(result.answer, result.citations || []);
     $("answerState").textContent = "ANSWERED FROM YOUR SOURCES";
     $("questionInput").value = "";
