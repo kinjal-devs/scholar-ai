@@ -1,0 +1,24 @@
+# Local secrets and runtime data
+.env
+.env.*
+!.env.example
+data/
+uploads/
+podcasts/
+*.sqlite
+*.sqlite3
+*.db
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Node / tooling
+node_modules/
+dist/
+.DS_Store
+Thumbs.db
