@@ -40,12 +40,35 @@ function addSourceControls() {
     <div class="web-import-row"><input id="scholarWebUrl" type="url" placeholder="Paste a web page URL"><button id="scholarAddWeb" class="button quiet small" type="button">Add URL</button></div>
     <p id="scholarImportStatus" class="helper" aria-live="polite">Imported sources are stored in your local Docker volume.</p>
     <div id="scholarSourceList" class="scholar-source-list"></div>
+    <div class="scholar-podcast-settings">
+      <p class="eyebrow">PODCAST STUDIO</p>
+      <div class="web-import-row"><input id="scholarPodcastTitle" value="Research conversation" aria-label="Podcast title"></div>
+      <div class="web-import-row"><input id="scholarHostA" value="Alex" aria-label="First speaker"><input id="scholarVoiceA" value="af_heart" aria-label="First voice"></div>
+      <div class="web-import-row"><input id="scholarHostB" value="Sam" aria-label="Second speaker"><input id="scholarVoiceB" value="am_adam" aria-label="Second voice"></div>
+      <label class="helper" for="scholarDuration">Duration <select id="scholarDuration"><option value="5">5 minutes</option><option value="8" selected>8 minutes</option><option value="12">12 minutes</option><option value="20">20 minutes</option></select></label>
+      <textarea id="scholarPodcastStyle" rows="2" placeholder="Podcast style: curious, friendly, thoughtful">curious, friendly, thoughtful</textarea>
+    </div>
     <button id="scholarPodcastBtn" class="button quiet full" type="button">✦ Generate two-speaker podcast</button>
     <div id="scholarPodcastOutput" class="scholar-podcast-output" hidden></div>`;
   drawer.append(block);
   $("scholarUploadInput").addEventListener("change", uploadFiles);
   $("scholarAddWeb").addEventListener("click", addWebSource);
   $("scholarPodcastBtn").addEventListener("click", generatePodcast);
+}
+async function indexPastedNotes(event) {
+  event.preventDefault(); event.stopImmediatePropagation();
+  const text = $("notesInput")?.value?.trim();
+  if (!text) { status("Paste or write some notes first."); return; }
+  const button = $("indexBtn"); button.disabled = true;
+  try {
+    const notebook = await ensureNotebook(window.scholarCurrentNotebookId || "notebook-default");
+    const form = new FormData();
+    form.append("file", new Blob([text], {type:"text/plain"}), "pasted-notes.txt");
+    await api("/api/notebooks/" + notebook + "/sources/upload", {method:"POST", body:form});
+    status("Your notes were saved to this private notebook and indexed.");
+    await refreshSources();
+  } catch (e) { status("Could not index notes: " + e.message); }
+  finally { button.disabled = false; }
 }
 function addProviderControls() {
   const topbar = document.querySelector(".topbar-actions");
@@ -142,13 +165,21 @@ async function generatePodcast() {
     const notebook = await ensureNotebook(window.scholarCurrentNotebookId || "notebook-default");
     const result = await api(`/api/notebooks/${notebook}/podcasts`, {
       method:"POST", headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({title:"Research conversation", duration_minutes:8, host_a:"Alex", host_b:"Sam",
-        provider:$("scholarProvider").value, model:$("scholarModel").value.trim()})
+      body:JSON.stringify({
+        title:$("scholarPodcastTitle").value.trim() || "Research conversation",
+        duration_minutes:Number($("scholarDuration").value),
+        host_a:$("scholarHostA").value.trim() || "Alex",
+        host_b:$("scholarHostB").value.trim() || "Sam",
+        voice_a:$("scholarVoiceA").value.trim() || "af_heart",
+        voice_b:$("scholarVoiceB").value.trim() || "am_adam",
+        style:$("scholarPodcastStyle").value.trim(),
+        provider:$("scholarProvider").value, model:$("scholarModel").value.trim()
+      })
     });
     const box = $("scholarPodcastOutput"); box.hidden = false; box.replaceChildren();
     const heading = document.createElement("h3"); heading.textContent = result.title; box.append(heading);
     for (const turn of result.episodes) {
-      const p = document.createElement("p"); p.textContent = (turn.speaker === "A" ? "Alex: " : "Sam: ") + turn.text; box.append(p);
+      const p = document.createElement("p"); p.textContent = (turn.speaker === "A" ? $("scholarHostA").value.trim() : $("scholarHostB").value.trim()) + ": " + turn.text; box.append(p);
     }
     if (result.audio_ready && result.audio_url) {
       const player = document.createElement("audio"); player.controls = true; player.preload = "metadata";
@@ -162,6 +193,7 @@ function boot() {
   addSourceControls(); addProviderControls();
   const form = $("questionForm");
   if (form) form.addEventListener("submit", askServer, true);
+  if ($("indexBtn")) $("indexBtn").addEventListener("click", indexPastedNotes, true);
   const back = $("backToLibrary");
   if (back) back.addEventListener("click", () => { activeServerNotebook = null; }, true);
 }
