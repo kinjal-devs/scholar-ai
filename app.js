@@ -237,31 +237,3 @@ if("serviceWorker" in navigator&&location.protocol!=="file:"){
   navigator.serviceWorker.register("./sw.js").catch(()=>{const status=$("offlineStatus");if(status)status.textContent=navigator.onLine?"Online · offline shell not installed":"Offline · app shell unavailable";});
 }
 
-
-// Lightweight pointer-based card arranging on the study canvas.
-(function enableCanvasCardDragging(){
-  const canvas=$("knowledgeCanvas");
-  if(!canvas)return;
-  const handle=$("notesDrawer")?.querySelector("[data-drag-handle]");
-  const card=$("notesDrawer");
-  if(!handle||!card)return;
-  let drag=null;
-  handle.addEventListener("pointerdown",event=>{
-    if(event.target.closest("button")||window.matchMedia("(max-width:850px)").matches)return;
-    const rect=card.getBoundingClientRect(),canvasRect=canvas.getBoundingClientRect();
-    drag={pointerId:event.pointerId,offsetX:event.clientX-rect.left,offsetY:event.clientY-rect.top,canvasRect};
-    handle.setPointerCapture(event.pointerId);
-    event.preventDefault();
-  });
-  handle.addEventListener("pointermove",event=>{
-    if(!drag||event.pointerId!==drag.pointerId)return;
-    const maxX=Math.max(0,canvas.clientWidth-card.offsetWidth);
-    const maxY=Math.max(0,canvas.clientHeight-card.offsetHeight);
-    const x=Math.min(maxX,Math.max(0,event.clientX-drag.canvasRect.left-drag.offsetX));
-    const y=Math.min(maxY,Math.max(42,event.clientY-drag.canvasRect.top-drag.offsetY));
-    card.style.left=x+"px";card.style.top=y+"px";
-  });
-  const stop=event=>{if(drag&&event.pointerId===drag.pointerId)drag=null;};
-  handle.addEventListener("pointerup",stop);
-  handle.addEventListener("pointercancel",stop);
-})();
