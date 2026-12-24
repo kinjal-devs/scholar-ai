@@ -35,6 +35,7 @@ function createNotebook(){
 function openNotebook(id){
   const item=getNotebooks().find(x=>x.id===id);if(!item)return;
   if(currentNotebookId&&notes.value.trim())persistNotes().catch(()=>{});
+  cancelActiveRequest();setBusy(false);
   currentNotebookId=item.id;currentNotebookName=item.name;
   $("activeNotebookTitle").textContent=item.name;
   $("libraryHome").hidden=true;$("workspaceHome").hidden=false;$("questionDock").hidden=false;
