@@ -83,10 +83,12 @@ function addProviderControls() {
     $("scholarModel").value = config.models?.[$("scholarProvider").value] || config.model || "";
     $("scholarProvider").addEventListener("change", () => {
       $("scholarModel").value = config.models?.[$("scholarProvider").value] || "";
+      if ($("scholarProvider").value === "ollama") $("scholarApiKey").value = "";
     });
   }).catch(() => {
     $("scholarProvider").addEventListener("change", () => {
       $("scholarModel").value = $("scholarProvider").value === "ollama" ? "llama3.2" : "";
+      if ($("scholarProvider").value === "ollama") $("scholarApiKey").value = "";
     });
   });
 }
@@ -143,7 +145,10 @@ function renderAnswer(answer, citations) {
   article.append(body);
   const refs = document.createElement("div");
   refs.className = "scholar-server-citations";
-  refs.textContent = "Retrieved sources: " + citations.map(c => c.name + (c.page ? " · p. " + c.page : "")).join("; ");
+  refs.textContent = "Retrieved sources: " + citations.map(c => {
+    const location = c.page ? "p. " + c.page : (c.timestamp != null ? Math.floor(c.timestamp / 60) + ":" + String(Math.floor(c.timestamp % 60)).padStart(2, "0") : "");
+    return c.name + (location ? " · " + location : "") + " [" + String(c.source_id).slice(0, 8) + "]";
+  }).join("; ");
   article.append(refs); output.append(article);
 }
 async function askServer(event) {
