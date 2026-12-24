@@ -80,8 +80,15 @@ function addProviderControls() {
   topbar.prepend(wrap);
   api("/api/config").then(config => {
     $("scholarProvider").value = config.provider || "ollama";
-    $("scholarModel").value = config.model || "llama3.2";
-  }).catch(() => {});
+    $("scholarModel").value = config.models?.[$("scholarProvider").value] || config.model || "";
+    $("scholarProvider").addEventListener("change", () => {
+      $("scholarModel").value = config.models?.[$("scholarProvider").value] || "";
+    });
+  }).catch(() => {
+    $("scholarProvider").addEventListener("change", () => {
+      $("scholarModel").value = $("scholarProvider").value === "ollama" ? "llama3.2" : "";
+    });
+  });
 }
 async function refreshSources() {
   if (!activeServerNotebook) return;
