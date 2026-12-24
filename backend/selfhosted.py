@@ -58,6 +58,19 @@ def init_db() -> None:
           ordinal INTEGER NOT NULL, page INTEGER, timestamp REAL, content TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS chunks_notebook_idx ON chunks(notebook_id);
+        CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
+          content, content='chunks', content_rowid='id', tokenize='unicode61 remove_diacritics 2'
+        );
+        CREATE TRIGGER IF NOT EXISTS chunks_ai AFTER INSERT ON chunks BEGIN
+          INSERT INTO chunks_fts(rowid, content) VALUES (new.id, new.content);
+        END;
+        CREATE TRIGGER IF NOT EXISTS chunks_ad AFTER DELETE ON chunks BEGIN
+          INSERT INTO chunks_fts(chunks_fts, rowid, content) VALUES('delete', old.id, old.content);
+        END;
+        CREATE TRIGGER IF NOT EXISTS chunks_au AFTER UPDATE ON chunks BEGIN
+          INSERT INTO chunks_fts(chunks_fts, rowid, content) VALUES('delete', old.id, old.content);
+          INSERT INTO chunks_fts(rowid, content) VALUES (new.id, new.content);
+        END;
         CREATE TABLE IF NOT EXISTS podcasts(
           id TEXT PRIMARY KEY, notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
           title TEXT NOT NULL, script TEXT NOT NULL, audio_path TEXT, created_at TEXT NOT NULL
@@ -242,19 +255,35 @@ async def delete_source(source_id: str):
     return {"deleted": True}
 
 def retrieve(notebook_id: str, query: str, limit: int = 8) -> list[dict[str, Any]]:
-    terms = {t.lower() for t in re.findall(r"[\w-]{3,}", query)}
+    """Hybrid retrieval: SQLite FTS5 BM25 with a lexical fallback."""
+    terms = list(dict.fromkeys(re.findall(r"[\\w-]{2,}", query.lower())))
+    if not terms:
+        return []
+    match_query = " OR ".join('"' + term.replace('"', '""') + '"' for term in terms)
     with db() as c:
-        rows = c.execute("""SELECT ch.id,ch.content,ch.page,ch.timestamp,s.name,s.id AS source_id
-                            FROM chunks ch JOIN sources s ON s.id=ch.source_id
-                            WHERE ch.notebook_id=?""", (notebook_id,)).fetchall()
+        try:
+            rows = c.execute("""
+                SELECT ch.id,ch.content,ch.page,ch.timestamp,s.name,s.id AS source_id,
+                       bm25(chunks_fts) AS rank
+                FROM chunks_fts
+                JOIN chunks ch ON ch.id=chunks_fts.rowid
+                JOIN sources s ON s.id=ch.source_id
+                WHERE chunks_fts MATCH ? AND ch.notebook_id=?
+                ORDER BY rank LIMIT ?
+            """, (match_query, notebook_id, limit)).fetchall()
+            return [dict(row) for row in rows]
+        except sqlite3.OperationalError:
+            rows = c.execute("""SELECT ch.id,ch.content,ch.page,ch.timestamp,s.name,s.id AS source_id
+                                FROM chunks ch JOIN sources s ON s.id=ch.source_id
+                                WHERE ch.notebook_id=?""", (notebook_id,)).fetchall()
     scored = []
     for row in rows:
-        words = re.findall(r"[\w-]{3,}", row["content"].lower())
-        score = sum(words.count(t) for t in terms)
+        body = row["content"].lower()
+        score = sum(body.count(term) for term in terms)
         if score:
             scored.append((score, dict(row)))
-    scored.sort(key=lambda x: x[0], reverse=True)
-    return [x[1] for x in scored[:limit]]
+    scored.sort(key=lambda item: item[0], reverse=True)
+    return [item[1] for item in scored[:limit]]
 
 async def generate(provider: str, model: str, system: str, prompt: str) -> str:
     timeout = httpx.Timeout(180)
@@ -325,6 +354,8 @@ class PodcastIn(BaseModel):
     style: str = Field(default="curious, friendly, thoughtful", max_length=300)
     provider: str | None = None
     model: str | None = None
+    voice_a: str = Field(default="af_heart", max_length=80)
+    voice_b: str = Field(default="am_adam", max_length=80)
 
 @app.post("/api/notebooks/{notebook_id}/podcasts")
 async def create_podcast(notebook_id: str, payload: PodcastIn):
