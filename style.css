@@ -464,3 +464,36 @@ textarea{resize:vertical}
  .notebook-grid{grid-template-columns:1fr}
  .library-footnote{margin-top:35px}
 }
+
+/* NotebookLM-inspired studio rail */
+.studio-panel{display:grid;gap:10px;align-content:start}
+.studio-tools h3{margin:2px 0 0;color:#eeeae2;font:500 21px/1.18 var(--serif);letter-spacing:-.035em}
+.studio-tools h3 em{color:#b8b7d0;font-weight:400}
+.studio-description{margin:0 0 4px!important;color:#8f9993!important;font-size:9px!important;line-height:1.65!important}
+.studio-action{width:100%;display:flex;align-items:center;gap:9px;padding:9px 8px;border:1px solid rgba(231,235,226,.08);border-radius:8px;background:rgba(255,255,255,.018);color:#d9ddd6;text-align:left;transition:background .18s,border-color .18s}
+.studio-action:hover{border-color:rgba(181,180,204,.28);background:rgba(181,180,204,.07)}
+.studio-action-icon{width:26px;height:26px;display:grid;place-items:center;flex:none;border:1px solid rgba(181,180,204,.2);border-radius:7px;background:rgba(181,180,204,.07);color:#c1bfdc;font-size:12px}
+.studio-action>span:nth-child(2){display:grid;gap:3px;min-width:0}
+.studio-action strong{font-size:9px;font-weight:600}
+.studio-action small{color:#818b85;font-size:8px}
+.studio-arrow{margin-left:auto;color:#9b9ab7;font-size:11px}
+.source-stack-mark{height:66px;position:relative;display:flex;align-items:center;justify-content:center;margin:1px 0 5px}
+.source-stack-mark span{position:absolute;width:37px;height:47px;display:grid;place-items:center;border:1px solid rgba(181,180,204,.25);border-radius:5px;background:#292a36;color:#c1bfdc;font-size:16px;box-shadow:0 5px 12px rgba(0,0,0,.15)}
+.source-stack-mark span:first-child{transform:translate(-12px,2px) rotate(-9deg);opacity:.55}
+.source-stack-mark span:nth-child(2){transform:translate(12px,2px) rotate(9deg);opacity:.7}
+.source-stack-mark span:last-child{transform:translateY(-3px)}
+.source-panel>strong{display:block;color:#e1e4dc;font:500 13px var(--serif)}
+.source-panel>p{margin:5px 0 0;color:#929c96;font-size:9px;line-height:1.7}
+.studio-panel .mini-panel{padding:12px}
+.studio-panel .mini-panel-heading{margin-bottom:11px}
+@media(max-width:1100px){
+ .study-stage .board-layout{grid-template-columns:minmax(0,1fr) 210px}
+ .study-stage .board-aside{grid-template-columns:1fr}
+}
+@media(max-width:850px){
+ .study-stage .board-layout{grid-template-columns:minmax(0,1fr)}
+ .study-stage .board-aside{grid-template-columns:1fr 1fr}
+}
+@media(max-width:600px){
+ .study-stage .board-aside{grid-template-columns:1fr}
+}
