@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#0e0c10">
   <meta name="description" content="Scholar — a private, browser-based study hub grounded in your notes.">
   <title>Scholar — Study Hub</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./scholar-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.js"></script>
 </head>
@@ -16,6 +18,7 @@
       <nav class="top-modes" aria-label="Study modes"><button class="mode active" data-mode="explain" aria-pressed="true">Explain</button><button class="mode" data-mode="slides" aria-pressed="false">Slides</button><button class="mode" data-mode="quiz" aria-pressed="false">Quiz</button></nav>
       <div class="status-area">
         <span id="computeBadge" class="status-pill">Checking compute…</span>
+        <span id="offlineStatus" class="status-pill subtle">Checking connection…</span>
         <span id="cacheSize" class="status-pill subtle">Cache: checking…</span>
         <button id="clearCacheBtn" class="button quiet small" type="button">Clear Cache</button>
       </div>
@@ -28,7 +31,7 @@
           <textarea id="notesInput" placeholder="Paste lecture notes, textbook extracts, or your own study material…"></textarea>
           <div class="notes-meta"><span id="chunkCount">0 chunks</span><span id="notesCount">0 characters</span></div>
           <button id="indexBtn" class="button primary full" type="button">Index Notes</button>
-          <button id="sampleNoteBtn" class="text-button" type="button">Try a sample note</button><p id="indexStatus" class="helper" aria-live="polite">Your notes stay in this tab. Indexing downloads an embedding model on first use.</p>
+          <button id="sampleNoteBtn" class="text-button" type="button">Try a sample note</button><p id="indexStatus" class="helper" aria-live="polite">Notes are saved on this device. First use downloads local models; after that, supported devices can study offline.</p>
         </div>
       </aside>
       <section class="study-stage">
