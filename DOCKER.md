@@ -19,7 +19,7 @@ docker exec -it scholar-ollama ollama pull llama3.2
 docker exec -it scholar-ollama ollama pull nomic-embed-text
 ```
 
-Set `SCHOLAR_PROVIDER=ollama` and `SCHOLAR_MODEL=llama3.2` in `.env`, then restart Scholar.
+Set `SCHOLAR_PROVIDER=ollama` and `SCHOLAR_MODEL=llama3.2` in `.env`, then restart Scholar.\n\nFor local multi-speaker podcast audio, run a self-hosted OpenAI-compatible TTS service (for example Kokoro-FastAPI) and set `TTS_BASE_URL` to its base URL, `TTS_MODEL` to its model name, and `TTS_API_KEY` if required. Scholar sends each speaker turn separately with a distinct voice (`af_heart` and `am_adam` by default), then joins the audio segments with FFmpeg. If TTS is not configured, Scholar still generates the complete two-speaker script.
 
 For an Ollama instance already running on the host, set `OLLAMA_BASE_URL=http://host.docker.internal:11434` (on Linux, add the host-gateway mapping if needed).
 
