@@ -70,10 +70,10 @@ $("questionForm").addEventListener("submit",e=>{
 llm.addEventListener("message",e=>{
   const d=e.data||{};
   if(d.type==="confirm-download"){
-    const accepted=window.confirm(`Scholar needs to download the ${d.tier} local model (${d.estimate}) for the first time. Continue?`);
+    const accepted=window.confirm(`First-time download: ${d.tier} local model. Estimated size: ${d.estimate}. Your browser will show download progress as the model loads. Continue?`);
     llm.postMessage({type:"download-confirmation",accepted});
   }
-  if(d.type==="progress")answerState.textContent=d.message||"LOADING MODEL";
+  if(d.type==="progress")answerState.textContent=(d.message||"LOADING MODEL")+(Number.isFinite(d.progress)?` · ${Math.round(d.progress*100)}%`:"");
   if(d.type==="notice")toast(d.message);
   if(d.type==="token"){
     if(output.querySelector(".empty-state")||output.textContent.includes("Generating a grounded answer"))output.innerHTML="";
