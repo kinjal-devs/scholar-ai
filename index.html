@@ -10,6 +10,7 @@
   <link rel="icon" href="./scholar-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./mobile-workspace.css">
+  <link rel="stylesheet" href="./notebooklm-appearance.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -19,13 +20,13 @@
       <div class="sidebar-section">
         <p class="eyebrow">WORKSPACE</p>
         <a class="side-link active" href="#workspaceHome"><span class="side-icon">⌂</span>Home</a>
-        <a class="side-link" href="#notesDrawer"><span class="side-icon">▤</span>My material</a>
-        <a class="side-link" href="#studyBoard"><span class="side-icon">▦</span>Study space</a>
+        <a class="side-link" href="#notesDrawer"><span class="side-icon">▤</span>Sources</a>
+        <a class="side-link" href="#studyBoard"><span class="side-icon">◉</span>Chat</a>
       </div>
       <div class="sidebar-section sidebar-collection">
         <p class="eyebrow">YOUR STUDY TOOLS</p>
-        <a class="side-link" href="#sourcesDrawer"><span class="side-icon">↗</span>Sources</a>
-        <a class="side-link" href="#mistakeBank"><span class="side-icon">↺</span>Review bank</a>
+        <a class="side-link" href="#studioPanel"><span class="side-icon">✳</span>Studio</a>
+        <a class="side-link" href="#mistakeBank"><span class="side-icon">↺</span>Review</a>
       </div>
       <div class="sidebar-bottom">
         <div class="local-note"><span class="local-dot"></span><span>Private workspace<br><small>Saved on this device</small></span></div>
@@ -74,10 +75,10 @@
           </div>
         </div>
         <div class="workspace-canvas" id="knowledgeCanvas" aria-label="Your study workspace">
-          <div class="canvas-grid-label"><span>STUDY BOARD</span><span>Arrange your space</span></div>
+          <div class="canvas-grid-label"><span>NOTEBOOK WORKSPACE</span><span>Sources · Chat · Studio</span></div>
           <aside id="notesDrawer" class="drawer notes-drawer workspace-card draggable-card open">
             <div class="card-drag-handle drawer-heading" data-drag-handle>
-              <div><p class="eyebrow">YOUR MATERIAL</p><h2>Notes & sources</h2></div>
+              <div><p class="eyebrow">YOUR MATERIAL</p><h2>Your sources</h2></div>
               <button class="icon-button" data-toggle="notesDrawer" aria-label="Collapse notes" aria-expanded="true">−</button>
             </div>
             <div class="drawer-content">
@@ -93,8 +94,8 @@
           <section class="study-stage draggable-card" id="studyBoard">
             <div class="stage-heading">
               <div>
-                <p class="eyebrow">NOTEBOOK CONVERSATION</p>
-                <h2>Ask anything about <em>your sources.</em></h2>
+                <p class="eyebrow">AI CHAT</p>
+                <h2>Chat with <em>your sources.</em></h2>
                 <p class="subtitle">Explore your material through grounded answers, study guides and active recall.</p>
               </div>
               <button class="button quiet mobile-notes" data-toggle="notesDrawer" type="button" aria-expanded="false">＋ Your notes</button>
@@ -124,7 +125,7 @@
                   </div>
                 </div>
               </article>
-              <aside class="board-aside studio-panel" aria-label="Studio and notebook sources">
+              <aside class="board-aside studio-panel" id="studioPanel" aria-label="Studio tools">
                 <section class="mini-panel studio-tools">
                   <div class="mini-panel-heading"><span class="eyebrow">STUDIO</span><span class="panel-mark">01</span></div>
                   <h3>Make something<br><em>from your sources.</em></h3>
