@@ -87,7 +87,8 @@ indexBtn.addEventListener("click",()=>{
   if(!notes.value.trim()){toast("Paste your notes before indexing.");return;}
   cancelActiveRequest();
   const requestId=nextRequestId();activeRequestId=requestId;activeOperation="index";
-  indexed=false;sources=[];delete output.dataset.raw;
+  indexed=false;sources=[];renderSources();delete output.dataset.raw;
+  answerState.textContent="INDEXING NOTES";output.innerHTML="<p>Indexing your notes…</p>";
   indexStatus.textContent="Preparing your notes…";$("chunkCount").textContent="Indexing…";setBusy(true);
   rag.postMessage({type:"index",requestId,text:notes.value});
 });
