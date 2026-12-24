@@ -185,7 +185,8 @@ async function generatePodcast() {
         voice_a:$("scholarVoiceA").value.trim() || "af_heart",
         voice_b:$("scholarVoiceB").value.trim() || "am_adam",
         style:$("scholarPodcastStyle").value.trim(),
-        provider:$("scholarProvider").value, model:$("scholarModel").value.trim()
+        provider:$("scholarProvider").value, model:$("scholarModel").value.trim(),
+        api_key:$("scholarApiKey").value.trim() || null
       })
     });
     const box = $("scholarPodcastOutput"); box.hidden = false; box.replaceChildren();
