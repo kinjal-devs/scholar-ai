@@ -17,7 +17,8 @@ from typing import Any
 import httpx
 import trafilatura
 from docx import Document
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile\nfrom fastapi.responses import FileResponse
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
@@ -311,7 +312,7 @@ async def generate(provider: str, model: str, system: str, prompt: str) -> str:
             raise HTTPException(400, f"{provider} API key is not configured.")
         headers = {"Authorization": f"Bearer {key}"} if key else {}
         resp = await client.post(base.rstrip("/") + "/chat/completions", headers=headers,
-            json={"model": model or os.getenv("SCHOLAR_MODEL", "llama3.2"),
+            json={"model": model or (os.getenv("OPENAI_COMPATIBLE_MODEL") if provider == "openai-compatible" else os.getenv("SCHOLAR_MODEL", "llama3.2")),
                   "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]})
         resp.raise_for_status()
         return resp.json()["choices"][0]["message"]["content"]
@@ -412,7 +413,7 @@ async def create_podcast(notebook_id: str, payload: PodcastIn):
                     segment.write_bytes(response.content)
                     segment_paths.append(segment)
             concat_file = podcast_dir / f"{pid}_concat.txt"
-            concat_file.write_text("".join(f"file '{p.as_posix()}'\\n" for p in segment_paths), encoding="utf-8")
+            concat_file.write_text("".join(f"file '{p.as_posix()}'\n" for p in segment_paths), encoding="utf-8")
             final_audio = podcast_dir / f"{pid}.mp3"
             result = subprocess.run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i",
                                      str(concat_file), "-c:a", "libmp3lame", "-q:a", "3", str(final_audio)],
