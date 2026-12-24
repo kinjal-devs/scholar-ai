@@ -77,6 +77,7 @@ def init_db() -> None:
           title TEXT NOT NULL, script TEXT NOT NULL, audio_path TEXT, created_at TEXT NOT NULL
         );
         """)
+        c.execute("INSERT INTO chunks_fts(chunks_fts) VALUES('rebuild')")
 init_db()
 
 def now() -> str:
@@ -368,7 +369,9 @@ async def create_podcast(notebook_id: str, payload: PodcastIn):
     if not rows:
         raise HTTPException(422, "Add sources before generating a podcast.")
     # Cap context while preserving excerpts from across the notebook.
-    excerpts = rows[:60]
+    # Sample across the whole notebook rather than only the earliest imported source.
+    stride = max(1, len(rows) // 36)
+    excerpts = rows[::stride][:36]
     context = "\n".join(f"[{r['name']} p.{r['page'] or '-'}] {r['content']}" for r in excerpts)
     system = ("Create an accurate, engaging two-person research podcast. Use only the provided source material. "
               "Do not invent facts. Return valid JSON: {episodes:[{speaker:'A'|'B',text:'spoken line'}]}. "
