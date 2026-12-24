@@ -150,6 +150,10 @@ async function generatePodcast() {
     for (const turn of result.episodes) {
       const p = document.createElement("p"); p.textContent = (turn.speaker === "A" ? "Alex: " : "Sam: ") + turn.text; box.append(p);
     }
+    if (result.audio_ready && result.audio_url) {
+      const player = document.createElement("audio"); player.controls = true; player.preload = "metadata";
+      player.src = API + result.audio_url; player.style.width = "100%"; box.append(player);
+    }
     const note = document.createElement("small"); note.textContent = result.audio_note; box.append(note);
   } catch (e) { status("Podcast failed: " + e.message); }
   finally { btn.disabled = false; btn.textContent = "✦ Generate two-speaker podcast"; }
