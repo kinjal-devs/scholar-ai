@@ -261,7 +261,7 @@ async def delete_source(source_id: str):
 
 def retrieve(notebook_id: str, query: str, limit: int = 8) -> list[dict[str, Any]]:
     """Hybrid retrieval: SQLite FTS5 BM25 with a lexical fallback."""
-    terms = list(dict.fromkeys(re.findall(r"[\\w-]{2,}", query.lower())))
+    terms = list(dict.fromkeys(re.findall(r"[\w-]{2,}", query.lower())))
     if not terms:
         return []
     match_query = " OR ".join('"' + term.replace('"', '""') + '"' for term in terms)
