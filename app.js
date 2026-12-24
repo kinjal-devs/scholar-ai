@@ -75,7 +75,7 @@ const mobileNavTargets = {
 };
 document.querySelectorAll(".sidebar .side-link").forEach(link=>{
   link.addEventListener("click",event=>{
-    const label=link.textContent.replace(/\\s+/g," ").trim();
+    const label=link.lastChild?.textContent?.trim()||"";
     if(label==="Home"){
       event.preventDefault();
       showLibrary();
