@@ -3,6 +3,69 @@ const notes=$("notesInput"),question=$("questionInput"),output=$("answerOutput")
 const indexStatus=$("indexStatus"),answerState=$("answerState"),askBtn=$("askBtn"),indexBtn=$("indexBtn");
 const rag=new Worker("./rag-worker.js",{type:"module"}),llm=new Worker("./llm-worker.js",{type:"module"});
 let mode="explain",indexed=false,sources=[],activeRequest=false,toastTimer,currentStudyQuestion="";
+let currentNotebookId="notebook-default",currentNotebookName="My first notebook";
+const NOTEBOOKS_KEY="scholar-notebooks-v1";
+function getNotebooks(){
+  try{return JSON.parse(localStorage.getItem(NOTEBOOKS_KEY)||"[]");}catch{return[];}
+}
+function saveNotebooks(items){localStorage.setItem(NOTEBOOKS_KEY,JSON.stringify(items));}
+function ensureNotebooks(){
+  let items=getNotebooks();
+  if(!items.length){items=[{id:"notebook-default",name:"My first notebook",createdAt:Date.now(),updatedAt:Date.now()}];saveNotebooks(items);}
+  return items;
+}
+function renderNotebookLibrary(){
+  const items=ensureNotebooks(),grid=$("notebookGrid");
+  $("notebookCount").textContent=items.length+" "+(items.length===1?"notebook":"notebooks");
+  grid.innerHTML=items.map(item=>`<article class="notebook-card">
+    <button class="notebook-open" type="button" data-open-notebook="${escapeHTML(item.id)}" aria-label="Open ${escapeHTML(item.name)}">
+      <span class="notebook-cover"><span class="cover-symbol">S</span><span class="cover-lines"><i></i><i></i><i></i></span></span>
+      <span class="notebook-card-copy"><span class="notebook-card-kicker">NOTEBOOK</span><strong>${escapeHTML(item.name)}</strong><small>Private · Stored on this device</small></span>
+      <span class="notebook-arrow">↗</span>
+    </button>
+    <div class="notebook-card-bottom"><span>Updated ${new Date(item.updatedAt||item.createdAt).toLocaleDateString()}</span><button type="button" class="notebook-rename" data-rename-notebook="${escapeHTML(item.id)}">Rename</button></div>
+  </article>`).join("");
+}
+function createNotebook(){
+  const name=window.prompt("Give your notebook a name:");
+  if(!name||!name.trim())return;
+  const items=getNotebooks(),id="notebook-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7);
+  items.unshift({id,name:name.trim().slice(0,60),createdAt:Date.now(),updatedAt:Date.now()});saveNotebooks(items);renderNotebookLibrary();openNotebook(id);
+}
+function openNotebook(id){
+  const item=getNotebooks().find(x=>x.id===id);if(!item)return;
+  if(currentNotebookId&&notes.value.trim())persistNotes().catch(()=>{});
+  cancelActiveRequest();setBusy(false);
+  currentNotebookId=item.id;currentNotebookName=item.name;
+  $("activeNotebookTitle").textContent=item.name;
+  $("libraryHome").hidden=true;$("workspaceHome").hidden=false;$("questionDock").hidden=false;
+  $("backToLibrary").hidden=false;
+  notes.value="";updateMeta();indexed=false;sources=[];renderSources();$("chunkCount").textContent="0 chunks";
+  $("answerState").textContent="READY WHEN YOU ARE";
+  $("answerOutput").innerHTML='<div class="empty-state"><div class="empty-icon">✳</div><p class="eyebrow">A FRESH PAGE</p><h2>What will you<br>discover here?</h2><p>Add this notebook’s notes and sources, then ask questions grounded in your own material.</p></div>';
+  $("indexStatus").textContent="Notes are saved separately for this notebook on this device.";
+  restoreDraftNotes();
+  const all=getNotebooks();const found=all.find(x=>x.id===id);if(found){found.updatedAt=Date.now();saveNotebooks(all);}
+  document.querySelector(".app-main").classList.add("notebook-open");
+  document.querySelector(".breadcrumb").classList.add("in-notebook");
+}
+function showLibrary(){
+  if(currentNotebookId)persistNotes().catch(()=>{});
+  cancelActiveRequest();setBusy(false);
+  $("workspaceHome").hidden=true;$("questionDock").hidden=true;$("libraryHome").hidden=false;
+  document.querySelector(".app-main").classList.remove("notebook-open");
+  document.querySelector(".breadcrumb").classList.remove("in-notebook");
+  renderNotebookLibrary();
+}
+$("createNotebookBtn").addEventListener("click",createNotebook);
+document.querySelectorAll("[data-create-notebook]").forEach(btn=>btn.addEventListener("click",createNotebook));
+$("notebookGrid").addEventListener("click",e=>{
+  const open=e.target.closest("[data-open-notebook]"),rename=e.target.closest("[data-rename-notebook]");
+  if(open){openNotebook(open.dataset.openNotebook);return;}
+  if(rename){const items=getNotebooks(),item=items.find(x=>x.id===rename.dataset.renameNotebook);if(!item)return;const name=window.prompt("Rename notebook:",item.name);if(name&&name.trim()){item.name=name.trim().slice(0,60);saveNotebooks(items);renderNotebookLibrary();if(item.id===currentNotebookId)$("activeNotebookTitle").textContent=item.name;}}
+});
+$("backToLibrary").addEventListener("click",showLibrary);
+ensureNotebooks();renderNotebookLibrary();
 let requestSequence=0,activeRequestId=null,activeOperation=null;
 function nextRequestId(){return ++requestSequence;}
 function isCurrentRequest(requestId){return requestId!==undefined&&requestId!==null&&requestId===activeRequestId;}
@@ -42,22 +105,24 @@ function openNotesDB(){
 }
 async function persistNotes(){
   if(!("indexedDB" in window))return;
+  const notebookId=currentNotebookId,noteValue=notes.value;
   const db=await openNotesDB();
   try{
     await new Promise((resolve,reject)=>{
       const tx=db.transaction(NOTES_STORE,"readwrite");
-      tx.objectStore(NOTES_STORE).put(notes.value,"current-notes");
+      tx.objectStore(NOTES_STORE).put(noteValue,"current-notes:"+notebookId);
       tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
     });
   }finally{db.close();}
 }
 async function restoreDraftNotes(){
   if(!("indexedDB" in window))return;
+  const notebookId=currentNotebookId;
   let db;
   try{
     db=await openNotesDB();
     const saved=await new Promise((resolve,reject)=>{
-      const tx=db.transaction(NOTES_STORE,"readonly"),request=tx.objectStore(NOTES_STORE).get("current-notes");
+      const tx=db.transaction(NOTES_STORE,"readonly"),request=tx.objectStore(NOTES_STORE).get("current-notes:"+notebookId);
       request.onsuccess=()=>resolve(request.result||"");request.onerror=()=>reject(request.error);
     });
     if(typeof saved==="string"&&saved){notes.value=saved;updateMeta();indexStatus.textContent="Your saved notes were restored from this device. Re-index them to continue studying.";}

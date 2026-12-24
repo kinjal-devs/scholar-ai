@@ -34,7 +34,7 @@
 
     <div class="app-main">
       <header class="topbar">
-        <div class="breadcrumb"><span>My workspace</span><span class="crumb-sep">/</span><strong>Home</strong></div>
+        <div class="breadcrumb"><button id="backToLibrary" class="breadcrumb-back" type="button">← Library</button><span class="crumb-sep">/</span><strong id="activeNotebookTitle">My notebook</strong></div>
         <div class="topbar-actions">
           <span id="computeBadge" class="status-pill">Checking compute…</span>
           <span id="offlineStatus" class="status-pill subtle">Checking connection…</span>
@@ -44,7 +44,23 @@
         </div>
       </header>
 
-      <main class="workspace" id="workspaceHome">
+      <main class="library-home" id="libraryHome">
+        <section class="library-intro">
+          <p class="eyebrow">YOUR PRIVATE KNOWLEDGE LIBRARY</p>
+          <h1>A home for <em>everything you learn.</em></h1>
+          <p class="subtitle">Create a notebook for each subject, project or idea. Your material stays on this device.</p>
+          <button class="button primary create-notebook" id="createNotebookBtn" type="button">＋ Create a notebook</button>
+        </section>
+        <section class="notebook-library-section">
+          <div class="library-section-heading"><div><p class="eyebrow">YOUR LIBRARY</p><h2>Notebooks</h2></div><span id="notebookCount" class="library-count">0 notebooks</span></div>
+          <div class="notebook-grid" id="notebookGrid">
+            <div class="library-empty"><div class="library-empty-icon">▤</div><h3>Your library starts here.</h3><p>Create a notebook for a class, a subject or something you're curious about.</p><button class="button quiet" type="button" data-create-notebook>＋ Create your first notebook</button></div>
+          </div>
+        </section>
+        <div class="library-footnote"><span class="local-dot"></span> Your notebooks are stored locally on this device · No account required</div>
+      </main>
+
+      <main class="workspace" id="workspaceHome" hidden>
         <div class="canvas-heading">
           <div>
             <p class="eyebrow">YOUR PRIVATE KNOWLEDGE SPACE</p>
@@ -76,9 +92,9 @@
           <section class="study-stage draggable-card" id="studyBoard">
             <div class="stage-heading">
               <div>
-                <p class="eyebrow">YOUR STUDY DESK</p>
-                <h2>What are you <em>working on?</em></h2>
-                <p class="subtitle">Ask questions, shape your notes into slides, or check what you remember.</p>
+                <p class="eyebrow">NOTEBOOK CONVERSATION</p>
+                <h2>Ask anything about <em>your sources.</em></h2>
+                <p class="subtitle">Explore your material through grounded answers, study guides and active recall.</p>
               </div>
               <button class="button quiet mobile-notes" data-toggle="notesDrawer" type="button" aria-expanded="false">＋ Your notes</button>
             </div>
@@ -107,19 +123,23 @@
                   </div>
                 </div>
               </article>
-              <div class="board-aside">
-                <section class="mini-panel draggable-card">
-                  <div class="mini-panel-heading"><span class="eyebrow">IN THIS SPACE</span><span class="panel-mark">01</span></div>
-                  <div class="mini-panel-content"><span class="mini-icon">▤</span><div><strong>Your material</strong><p>Notes and sources are the foundation for every answer.</p></div></div>
-                  <a href="#notesDrawer" class="panel-link">Open notes <span>↗</span></a>
+              <aside class="board-aside studio-panel" aria-label="Studio and notebook sources">
+                <section class="mini-panel studio-tools">
+                  <div class="mini-panel-heading"><span class="eyebrow">STUDIO</span><span class="panel-mark">01</span></div>
+                  <h3>Make something<br><em>from your sources.</em></h3>
+                  <p class="studio-description">Choose a way to work with the material in this notebook.</p>
+                  <button class="studio-action" type="button" data-mode="slides"><span class="studio-action-icon">▤</span><span><strong>Slide outline</strong><small>Build a presentation</small></span><span class="studio-arrow">↗</span></button>
+                  <button class="studio-action" type="button" data-mode="quiz"><span class="studio-action-icon">✳</span><span><strong>Practice quiz</strong><small>Test your understanding</small></span><span class="studio-arrow">↗</span></button>
+                  <button class="studio-action" type="button" data-mode="explain"><span class="studio-action-icon">⌘</span><span><strong>Explain a topic</strong><small>Understand the details</small></span><span class="studio-arrow">↗</span></button>
                 </section>
-                <section class="mini-panel model-panel">
-                  <div class="mini-panel-heading"><span class="eyebrow">LOCAL TUTOR</span><span class="panel-mark">02</span></div>
-                  <div class="model-orbit"><span class="orbit-ring"></span><span class="orbit-core">S</span></div>
-                  <strong>Private by design.</strong>
-                  <p>Answers are generated on your device when a supported local model is available.</p>
+                <section class="mini-panel source-panel">
+                  <div class="mini-panel-heading"><span class="eyebrow">NOTEBOOK SOURCES</span><span class="panel-mark">02</span></div>
+                  <div class="source-stack-mark"><span>▤</span><span>▤</span><span>▤</span></div>
+                  <strong>Your material, in context.</strong>
+                  <p>Relevant passages appear beside each answer, ready to revisit.</p>
+                  <a href="#sourcesDrawer" class="panel-link">View cited passages <span>↗</span></a>
                 </section>
-              </div>
+              </aside>
             </div>
             <section id="sourcesDrawer" class="drawer sources-drawer">
               <button class="sources-toggle" data-toggle="sourcesDrawer" aria-expanded="false" type="button"><span>▤ &nbsp;Sources used <span id="sourceCount" class="count">0</span></span><span>⌄</span></button>
@@ -134,7 +154,7 @@
         </div>
       </main>
 
-      <footer class="question-dock">
+      <footer class="question-dock" id="questionDock" hidden>
         <form id="questionForm" class="question-form">
           <label class="sr-only" for="questionInput">Ask about your notes</label>
           <span class="composer-symbol">✳</span>
