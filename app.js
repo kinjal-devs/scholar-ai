@@ -58,7 +58,7 @@ function handleRetrieval(d){
   answerState.textContent="TUTOR IS THINKING";output.innerHTML="<p>Generating a grounded answer…</p>";
   llm.postMessage({type:"generate",tier:$("modelTier").value,systemPrompt,payload:`Question: ${d.question}\n\nRelevant notes:\n${context}`});
 }
-function renderSources(){
+// Single generation seam: Phase 1 routes to the local worker. A future BYOK adapter can live here.\nfunction generateGrounded({tier,systemPrompt,payload}){\n  llm.postMessage({type:"generate",tier,systemPrompt,payload});\n}\nfunction renderSources(){
   $("sourceCount").textContent=String(sources.length);
   $("sourcesList").innerHTML=sources.length?sources.map(s=>`<div class="source-item" id="source-${s.id}"><strong>[${s.id}] · relevance ${s.score.toFixed(2)}</strong>${escapeHTML(s.text)}</div>`).join(""):'<p class="helper">No matching passages.</p>';
 }
