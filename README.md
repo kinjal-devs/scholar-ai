@@ -26,3 +26,7 @@ Python is an add-on, not a runtime requirement:
 
 See [PYTHON_OPTIONAL.md](PYTHON_OPTIONAL.md) for installation and usage.
 GitHub Pages serves the root static app; it does not execute the FastAPI service.
+
+## Offline-first use
+
+Scholar caches its app shell after the first successful online visit and saves your current notes on this device. Download the local embedding and tutor models once while online; supported browsers/devices can then study offline while those model assets remain stored. See [OFFLINE_FIRST.md](OFFLINE_FIRST.md) for setup steps and platform limitations.
