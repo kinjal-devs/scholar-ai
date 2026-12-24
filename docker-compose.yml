@@ -1,0 +1,37 @@
+services:
+  scholar:
+    build: .
+    container_name: scholar-private
+    ports:
+      - "${SCHOLAR_PORT:-8001}:8001"
+    env_file:
+      - .env
+    environment:
+      SCHOLAR_DATA_DIR: /data
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+    volumes:
+      - scholar_data:/data
+    depends_on:
+      ollama:
+        condition: service_healthy
+        required: false
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: scholar-ollama
+    profiles: ["local-ai"]
+    volumes:
+      - ollama_models:/root/.ollama
+    ports:
+      - "11434:11434"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  scholar_data:
+  ollama_models:
