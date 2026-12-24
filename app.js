@@ -65,6 +65,34 @@ $("notebookGrid").addEventListener("click",e=>{
   if(rename){const items=getNotebooks(),item=items.find(x=>x.id===rename.dataset.renameNotebook);if(!item)return;const name=window.prompt("Rename notebook:",item.name);if(name&&name.trim()){item.name=name.trim().slice(0,60);saveNotebooks(items);renderNotebookLibrary();if(item.id===currentNotebookId)$("activeNotebookTitle").textContent=item.name;}}
 });
 $("backToLibrary").addEventListener("click",showLibrary);
+
+/* Mobile workspace navigation: switch views instead of following dead anchors. */
+const mobileNavTargets = {
+  "My material": "notesDrawer",
+  "Study space": "studyBoard",
+  "Sources": "sourcesDrawer",
+  "Review bank": "mistakeBank"
+};
+document.querySelectorAll(".sidebar .side-link").forEach(link=>{
+  link.addEventListener("click",event=>{
+    const label=link.textContent.replace(/\\s+/g," ").trim();
+    if(label==="Home"){
+      event.preventDefault();
+      showLibrary();
+      document.querySelectorAll(".sidebar .side-link").forEach(item=>item.classList.toggle("active",item===link));
+      return;
+    }
+    const targetId=mobileNavTargets[label];
+    if(!targetId)return;
+    event.preventDefault();
+    if($("libraryHome").hidden===false){
+      const firstNotebook=ensureNotebooks()[0];
+      if(firstNotebook)openNotebook(firstNotebook.id);
+    }
+    document.querySelectorAll(".sidebar .side-link").forEach(item=>item.classList.toggle("active",item===link));
+    requestAnimationFrame(()=>$(targetId)?.scrollIntoView({behavior:"smooth",block:"start"}));
+  });
+});
 ensureNotebooks();renderNotebookLibrary();
 let requestSequence=0,activeRequestId=null,activeOperation=null;
 function nextRequestId(){return ++requestSequence;}
