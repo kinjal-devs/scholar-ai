@@ -11,7 +11,7 @@ import re
 import unicodedata
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -77,6 +77,8 @@ async def health() -> dict[str, str]:
 @app.post("/parse-notes")
 async def parse_notes(payload: ParseNotesRequest) -> dict[str, Any]:
     """Normalize pasted text and return chunks. PDF extraction is in tools/prep_notes.py."""
+    if payload.overlap >= payload.chunk_size:
+        raise HTTPException(status_code=422, detail="overlap must be smaller than chunk_size")
     cleaned = clean_text(payload.text)
     return {
         "character_count": len(cleaned),
