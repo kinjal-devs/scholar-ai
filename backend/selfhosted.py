@@ -157,6 +157,12 @@ async def config():
     return {
         "provider": os.getenv("SCHOLAR_PROVIDER", "ollama"),
         "model": os.getenv("SCHOLAR_MODEL", "llama3.2"),
+        "models": {
+            "ollama": os.getenv("SCHOLAR_MODEL", "llama3.2"),
+            "openai": os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
+            "anthropic": os.getenv("ANTHROPIC_MODEL", "claude-3-5-haiku-latest"),
+            "openai-compatible": os.getenv("OPENAI_COMPATIBLE_MODEL", ""),
+        },
         "providers": {
             "ollama": {"configured": bool(os.getenv("OLLAMA_BASE_URL", "http://ollama:11434"))},
             "openai": {"configured": bool(os.getenv("OPENAI_API_KEY"))},
@@ -312,17 +318,20 @@ async def generate(provider: str, model: str, system: str, prompt: str,
             return "".join(x.get("text", "") for x in resp.json().get("content", []) if x.get("type") == "text")
         if provider == "openai":
             base, key = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1"), os.getenv("OPENAI_API_KEY")
+            default_model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
         elif provider == "openai-compatible":
             base, key = os.getenv("OPENAI_COMPATIBLE_BASE_URL", ""), os.getenv("OPENAI_COMPATIBLE_API_KEY", "")
+            default_model = os.getenv("OPENAI_COMPATIBLE_MODEL", "")
         else:
             base, key = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"), ""
+            default_model = os.getenv("SCHOLAR_MODEL", "llama3.2")
             if not base.endswith("/v1"):
                 base += "/v1"
         if provider in {"openai", "openai-compatible"} and not key:
             raise HTTPException(400, f"{provider} API key is not configured.")
         headers = {"Authorization": f"Bearer {key}"} if key else {}
         resp = await client.post(base.rstrip("/") + "/chat/completions", headers=headers,
-            json={"model": model or (os.getenv("OPENAI_COMPATIBLE_MODEL") if provider == "openai-compatible" else os.getenv("SCHOLAR_MODEL", "llama3.2")),
+            json={"model": model or default_model,
                   "messages": [{"role": "system", "content": system}] + safe_history + [{"role": "user", "content": prompt}]})
         resp.raise_for_status()
         return resp.json()["choices"][0]["message"]["content"]
