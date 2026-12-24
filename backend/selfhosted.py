@@ -298,7 +298,7 @@ def retrieve(notebook_id: str, query: str, limit: int = 8) -> list[dict[str, Any
 
 async def generate(provider: str, model: str, system: str, prompt: str,
                    history: list[dict[str, str]] | None = None,
-                   api_key: str | None = Field(default=None, max_length=512)) -> str:
+                   api_key: str | None = None) -> str:
     safe_history = [
         {"role": item["role"], "content": item["content"][:6000]}
         for item in (history or [])[-10:]
