@@ -131,7 +131,9 @@ def extract_file(path: Path, filename: str) -> tuple[str, str, list[tuple[int | 
             raw = trafilatura.extract(raw) or raw
         return raw, "text", []
     if ext in {".mp3", ".wav", ".m4a", ".mp4", ".mov", ".mkv", ".webm", ".aac", ".flac"}:
-        return transcribe_media(path), "video" if ext in {".mp4", ".mov", ".mkv", ".webm"} else "audio", []
+        media_rows = transcribe_media(path)
+        transcript = "\\n".join(f"[{timestamp:.1f}s] {body}" for _, timestamp, body in media_rows)
+        return transcript, "video" if ext in {".mp4", ".mov", ".mkv", ".webm"} else "audio", media_rows
     raise ValueError(f"Unsupported file type: {ext or 'unknown'}")
 
 def transcribe_media(path: Path) -> str:
@@ -287,7 +289,13 @@ def retrieve(notebook_id: str, query: str, limit: int = 8) -> list[dict[str, Any
     scored.sort(key=lambda item: item[0], reverse=True)
     return [item[1] for item in scored[:limit]]
 
-async def generate(provider: str, model: str, system: str, prompt: str) -> str:
+async def generate(provider: str, model: str, system: str, prompt: str,
+                   history: list[dict[str, str]] | None = None) -> str:
+    safe_history = [
+        {"role": item["role"], "content": item["content"][:6000]}
+        for item in (history or [])[-10:]
+        if item.get("role") in {"user", "assistant"} and isinstance(item.get("content"), str)
+    ]
     timeout = httpx.Timeout(180)
     async with httpx.AsyncClient(timeout=timeout) as client:
         if provider == "anthropic":
@@ -298,7 +306,7 @@ async def generate(provider: str, model: str, system: str, prompt: str) -> str:
                 headers={"x-api-key": key, "anthropic-version": "2023-06-01"},
                 json={"model": model or os.getenv("ANTHROPIC_MODEL", "claude-3-5-haiku-latest"),
                       "max_tokens": 1800, "system": system,
-                      "messages": [{"role": "user", "content": prompt}]})
+                      "messages": safe_history + [{"role": "user", "content": prompt}]})
             resp.raise_for_status()
             return "".join(x.get("text", "") for x in resp.json().get("content", []) if x.get("type") == "text")
         if provider == "openai":
@@ -314,7 +322,7 @@ async def generate(provider: str, model: str, system: str, prompt: str) -> str:
         headers = {"Authorization": f"Bearer {key}"} if key else {}
         resp = await client.post(base.rstrip("/") + "/chat/completions", headers=headers,
             json={"model": model or (os.getenv("OPENAI_COMPATIBLE_MODEL") if provider == "openai-compatible" else os.getenv("SCHOLAR_MODEL", "llama3.2")),
-                  "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]})
+                  "messages": [{"role": "system", "content": system}] + safe_history + [{"role": "user", "content": prompt}]})
         resp.raise_for_status()
         return resp.json()["choices"][0]["message"]["content"]
 
@@ -322,13 +330,15 @@ class ChatIn(BaseModel):
     question: str = Field(min_length=1, max_length=12000)
     provider: str | None = None
     model: str | None = None
+    history: list[dict[str, str]] = Field(default_factory=list, max_length=12)
 
 @app.post("/api/notebooks/{notebook_id}/chat")
 async def chat(notebook_id: str, payload: ChatIn):
     with db() as c:
         if not c.execute("SELECT 1 FROM notebooks WHERE id=?", (notebook_id,)).fetchone():
             raise HTTPException(404, "Notebook not found")
-    found = retrieve(notebook_id, payload.question)
+    retrieval_query = payload.question + " " + " ".join(item.get("content", "")[-800:] for item in payload.history[-4:] if item.get("role") == "user")
+    found = retrieve(notebook_id, retrieval_query)
     if not found:
         raise HTTPException(422, "No matching indexed source content found in this notebook yet. Add sources first.")
     context = "\n\n".join(
