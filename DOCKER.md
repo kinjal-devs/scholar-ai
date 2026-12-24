@@ -1,48 +1,120 @@
 # Run Scholar locally with Docker
 
-Scholar's Docker mode adds a private API and persistent local storage to the existing browser workspace.
+Scholar combines the existing browser workspace with a private FastAPI service. Uploaded source files, extracted text, the SQLite database and generated podcast audio are stored in the persistent `scholar_data` Docker volume.
 
-## 1. Start the app
+## Requirements
 
-```bash
-cp .env.example .env
-docker compose up --build -d
+- Docker Desktop with Docker Compose
+- Python 3.10+ on the host (only to serve the static browser UI)
+- Enough memory and disk for the Ollama model and optional Whisper transcription model
+
+## 1. Configure
+
+Copy the example environment file:
+
+```powershell
+Copy-Item .env.example .env
 ```
 
-Open the API health check at http://localhost:8001/health. The existing browser UI can continue to be served locally; the API is available at port 8001.
+Edit `.env`. Keep API keys in this local file; never commit it.
 
-## 2. Start local AI with Ollama
+## 2. Start Scholar and local Ollama
 
-```bash
+```powershell
 docker compose --profile local-ai up --build -d
 docker exec -it scholar-ollama ollama pull llama3.2
+```
+
+Optional: pull a second model for embeddings if you later enable a vector index:
+
+```powershell
 docker exec -it scholar-ollama ollama pull nomic-embed-text
 ```
 
-Set `SCHOLAR_PROVIDER=ollama` and `SCHOLAR_MODEL=llama3.2` in `.env`, then restart Scholar.\n\nFor local multi-speaker podcast audio, run a self-hosted OpenAI-compatible TTS service (for example Kokoro-FastAPI) and set `TTS_BASE_URL` to its base URL, `TTS_MODEL` to its model name, and `TTS_API_KEY` if required. Scholar sends each speaker turn separately with a distinct voice (`af_heart` and `am_adam` by default), then joins the audio segments with FFmpeg. If TTS is not configured, Scholar still generates the complete two-speaker script.
+The current search uses SQLite FTS5 BM25 full-text retrieval with a lexical fallback; it does not yet call the embedding model.
 
-For an Ollama instance already running on the host, set `OLLAMA_BASE_URL=http://host.docker.internal:11434` (on Linux, add the host-gateway mapping if needed).
+## 3. Open the browser workspace
 
-## 3. Optional hosted models
+From the repository folder, run this in a separate PowerShell window:
 
-Set provider credentials in the local `.env` file:
-- OpenAI: `OPENAI_API_KEY`, optional `OPENAI_BASE_URL`
-- Anthropic: `ANTHROPIC_API_KEY`, optional `ANTHROPIC_BASE_URL` and `ANTHROPIC_MODEL`
-- OpenAI-compatible servers: `OPENAI_COMPATIBLE_BASE_URL`, optional key and model
+```powershell
+py -m http.server 8000
+```
 
-Never commit `.env`. API keys remain in the server environment and are not returned by the configuration endpoint.
+Open:
 
-## 4. API surface
+- Scholar UI: http://localhost:8000
+- API health: http://localhost:8001/health
+- API docs: http://localhost:8001/docs
 
-- `GET /api/config` — active provider and configured provider names (never secrets)
-- `GET/POST /api/notebooks` — create and list notebooks
-- `GET/POST /api/notebooks/{id}/sources` — inspect and upload sources
-- `POST /api/notebooks/{id}/sources/web` — import a web page
-- `POST /api/notebooks/{id}/chat` — retrieve source excerpts and answer with citations
-- `POST /api/notebooks/{id}/podcasts` — generate a two-speaker podcast script
+Docker binds the API and Ollama ports to localhost by default.
 
-PDF, DOCX, text, Markdown, CSV, web pages, audio, and video are accepted. Audio/video transcription uses faster-whisper and FFmpeg; the first model run may download a Whisper model. All uploaded files and SQLite data live in the `scholar_data` Docker volume.
+## 4. Choose an AI provider
 
-## Privacy notes
+The provider selector is in the Scholar top bar. Set the corresponding environment variables in `.env` before starting or restarting the container.
 
-The Ollama path can keep inference local. Hosted providers receive the prompt and retrieved source excerpts required to answer. Web import necessarily contacts the requested site. Keep the service bound to localhost or put authentication and HTTPS in front of it before exposing it to a network. This initial Docker API is intended for a trusted local machine, not an internet-facing multi-user deployment.
+| Provider | Environment variables |
+|---|---|
+| Ollama | `OLLAMA_BASE_URL`, `SCHOLAR_MODEL` |
+| OpenAI | `OPENAI_API_KEY`, optional `OPENAI_BASE_URL` |
+| Anthropic | `ANTHROPIC_API_KEY`, optional `ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL` |
+| OpenAI-compatible | `OPENAI_COMPATIBLE_BASE_URL`, optional `OPENAI_COMPATIBLE_API_KEY`, `OPENAI_COMPATIBLE_MODEL` |
+
+For Ollama running inside Compose, keep `OLLAMA_BASE_URL=http://ollama:11434`. For Ollama running directly on the Windows host, use `http://host.docker.internal:11434`.
+
+After editing `.env`, restart the API:
+
+```powershell
+docker compose --profile local-ai up -d --force-recreate scholar
+```
+
+## 5. Import and chat
+
+Open a notebook, then use its Sources panel to:
+
+- Paste notes and choose **Index notes**
+- Upload PDF, DOCX, TXT, Markdown, CSV, HTML, audio or video
+- Import a public web page by URL
+
+Audio/video transcription uses faster-whisper and FFmpeg. The first transcription may download the configured Whisper model. Scanned PDFs need OCR; OCR is not included in this initial version.
+
+Ask questions in the notebook chat. Scholar retrieves passages from that notebook only and includes source identifiers and page metadata in the answer context.
+
+## 6. Generate podcasts
+
+Open the Podcast Studio in the Sources panel. Set the episode title, speaker names, voices, duration and conversation style.
+
+Scholar always generates a two-speaker script. To render audio, configure an OpenAI-compatible local TTS service such as Kokoro-FastAPI:
+
+- Set `TTS_BASE_URL` to the TTS service base URL.
+- Set `TTS_MODEL` and optional `TTS_API_KEY`.
+- Choose voice IDs supported by your TTS server.
+
+If TTS runs on the Windows host, the container can usually reach it at `http://host.docker.internal:<port>`. Audio segments are joined with FFmpeg and stored in the Docker volume.
+
+## Data and privacy
+
+- Notebook records, source chunks, uploads and podcast audio persist in `scholar_data`.
+- Ollama inference can stay on your machine.
+- Hosted providers receive the question and retrieved source excerpts needed to answer.
+- Web import contacts the URL you submit.
+- API keys are read from the container environment and are never returned by `/api/config`.
+- This initial service has no user authentication. Keep it on localhost; do not expose it to the public internet.
+
+## Current limitations
+
+- Retrieval is full-text BM25, not embedding-based semantic vector search yet.
+- Scanned PDF OCR is not included.
+- Browser-local notebook metadata and server notebook records are bridged by a browser-side ID map; this is an early integration.
+- Podcast audio requires a separately running compatible TTS service.
+- Authentication, multi-user permissions, backup/restore UI and automated end-to-end tests remain future work.
+
+## Useful commands
+
+```powershell
+docker compose --profile local-ai logs -f scholar
+docker compose --profile local-ai ps
+docker compose down
+```
+
+To remove all stored notebooks, sources, uploads, models and podcasts, delete the Docker volumes explicitly. This is destructive.
